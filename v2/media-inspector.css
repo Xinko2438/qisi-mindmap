@@ -1,0 +1,44 @@
+/* Contextual properties: a little breathing room, no permanent destructive footer. */
+#inspector-dock .batch-panel{padding:19px 20px 24px}
+#inspector-dock .batch-summary{margin-bottom:20px}
+#inspector-dock .batch-grid{gap:19px 14px}
+#inspector-dock .batch-field{gap:8px;font-size:12px}
+#inspector-dock .batch-field .visual-picker-trigger{height:38px;min-height:38px;padding:6px 9px}
+#inspector-dock .batch-field input{min-height:36px}
+#inspector-dock .batch-field.visual-color-row input,#inspector-dock .batch-field.visual-color-row .visual-color-trigger{height:36px}
+#inspector-dock .batch-actions,#inspector-dock .batch-note,#inspector-dock [data-inspector-tab="content"]{display:none!important}
+#inspector-dock .inspector-tabs{display:flex}
+#inspector-dock .inspector-tabs>[data-inspector-tab]{flex:1;min-width:0}
+#inspector-dock .qisi-text-replaced{display:none!important}
+#inspector-dock .qisi-media-properties{padding-top:16px;padding-bottom:19px}
+.qisi-media-properties>.appearance-row{margin:12px 0;min-height:38px}
+.qisi-media-number{display:flex;align-items:center;gap:7px;width:130px;max-width:58%}
+.qisi-media-number input{width:100%;min-width:0;height:34px;border:1px solid #dfdfdf;border-radius:6px;padding:6px 9px;background:#fff;color:#555;font:12px var(--ui)}
+.qisi-media-number span,.qisi-media-meta{color:#999;font-size:10px;white-space:nowrap}
+.qisi-media-properties .font-stepper{height:34px}
+.qisi-media-properties .font-stepper input{width:40px;min-width:0;color:#555}
+.qisi-image-preview{margin:14px 0 17px;height:110px;max-width:100%;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #e9e9e9;border-radius:7px;overflow:hidden}
+.qisi-image-preview img{max-width:100%;max-height:100%;object-fit:contain}
+.qisi-media-alt{display:flex;flex-direction:column;gap:8px;font-size:11px;color:#777;margin-top:15px}
+.qisi-media-alt input{width:100%;box-sizing:border-box;border:1px solid #dfdfdf;background:#fff;padding:8px 9px;border-radius:6px;color:#555;font:12px var(--ui)}
+.qisi-media-actions{display:flex;gap:10px;margin-top:17px}
+.qisi-media-actions button{font:11px var(--ui);padding:6px 9px;border:1px solid #e1e1e1;background:#fff;border-radius:6px;color:#777}
+.qisi-media-actions button:hover{background:#f6f6f6;color:#444}
+#qisi-table-style-trigger{min-width:0;width:156px;max-width:65%;height:39px;gap:7px;padding:4px 8px;justify-content:flex-start}
+#qisi-table-style-sample{width:37px;height:27px;flex:none}#qisi-table-style-sample svg{display:block;width:100%;height:100%}
+#qisi-table-style-name{font:11px var(--ui);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qisi-table-style-trigger .visual-picker-chevron{margin-left:auto}
+#inspector-dock #qisi-table-style-popover{z-index:75;max-height:249px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding:5px;background:#fff;display:flex;flex-direction:column;gap:3px}
+#inspector-dock #qisi-table-style-popover[hidden]{display:none!important}
+#qisi-table-style-popover::-webkit-scrollbar{display:none}
+.qisi-table-style-option{display:flex;align-items:center;gap:12px;flex:none;min-height:45px;width:100%;padding:6px 9px;border:1px solid transparent;background:#fff;border-radius:6px;text-align:left;color:#666;font:12px var(--ui)}
+.qisi-table-style-option svg{width:44px;height:28px;flex:none}
+.qisi-table-style-option:hover,.qisi-table-style-option:focus-visible{background:#f6f6f6;outline:none;border-color:#dedede}
+.qisi-table-style-option[aria-selected=true]{background:#f1f1f1}
+#inspector-dock details.qisi-table-source-details{padding:12px 0;margin:9px 0 0;border-bottom:0}
+#inspector-dock .qisi-table-source-details>summary{font:11px var(--ui);color:#777}
+#qisi-table-source{box-sizing:border-box;width:100%;height:155px;max-height:330px;resize:vertical;margin-top:10px;border:1px solid #dedede;border-radius:6px;background:#fff;color:#555;font:11px/1.65 var(--mono,monospace);padding:10px;overflow:auto;scrollbar-width:thin}
+#qisi-table-draft-status{margin:8px 0 0;color:#a35f57;font:10px/1.5 var(--ui)}
+#qisi-table-draft-status:empty{display:none}
+.node-image,.node-inline-image,.node-table{cursor:pointer}
+@media(max-width:560px){#inspector-dock .batch-panel{padding:17px 16px}#inspector-dock .batch-grid{gap:17px 11px}}

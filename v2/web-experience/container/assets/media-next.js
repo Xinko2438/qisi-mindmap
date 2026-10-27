@@ -1,0 +1,1 @@
+ if(b.content)html+=(__fx||__fy?'<g transform="translate('+__fx+','+__fy+')">':'')+Q.markup(b.content,V.FONTS.sans)+((__fx||__fy)?'</g>':'');

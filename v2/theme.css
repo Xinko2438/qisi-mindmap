@@ -1,0 +1,191 @@
+/* Neutral-white V2 chrome. Document-defined colors remain authoritative on the SVG canvas. */
+body.qisi-v2 {
+ --paper:#fcfcfc; --canvas:#fcfcfc; --sidebar:#fcfcfc; --ink:#1f1f1f; --muted:#8d8d8d; --line:#eaeaea;
+ --blue:#6c6c6c; --blue-soft:#f6f6f6; --shadow:0 10px 32px #36363612;
+ --ui:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;
+ --serif:'Noto Serif CJK SC','Source Han Serif SC','Songti SC','SimSun',serif;
+ background:var(--paper); color:var(--ink); font-size:13px; font-weight:400;
+}
+.qisi-v2 button:hover:not(:disabled){color:#343434}
+.qisi-v2 :is(button,a,input,select,textarea):focus-visible{outline-color:#a1a1a1}
+.qisi-v2 .icon{width:17px;height:17px;stroke-width:1.45}
+/* One quiet 48px header instead of a workspace dashboard. */
+.qisi-v2 .topbar{height:48px;padding:0 14px;gap:0;background:#fcfcfc;border-bottom:1px solid #eaeaea;z-index:40}
+.qisi-brand-lockup{display:flex;align-items:center;flex:none;padding-right:17px;margin-right:17px;border-right:1px solid #e0e0e0}
+.qisi-v2 .brand-toggle{display:flex;align-items:center;gap:8px;padding:3px 2px;border-radius:5px;min-width:0}
+.qisi-brand-mark{width:24px;height:24px;display:block;flex:none}
+.qisi-v2 .brand>span{display:inline;font-family:var(--serif);font-size:19px;letter-spacing:.1em;color:#1f1f1f;line-height:25px}
+.qisi-v2 .brand small,.qisi-brand-badge{display:none!important}
+.qisi-v2 .document-head{display:flex;flex-direction:row;align-items:center;gap:9px;padding:0;min-width:0;flex:1}
+.qisi-v2 .document-title{font:400 12px/24px var(--ui);color:#6f6f6f;max-width:440px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Full save information remains in aria/title and its existing diagnostics dialog. */
+.qisi-v2 .save-state{display:block;font-size:0;width:17px;min-width:17px;max-width:17px;height:24px;padding:0;overflow:hidden;white-space:nowrap;color:transparent;border-radius:4px}
+.qisi-v2 .save-state:before{content:'';display:block;width:5px;height:5px;background:#a4a4a4;border-radius:50%;margin:9px 6px}
+.qisi-v2 .save-state.warning:before{background:#828282}
+.qisi-v2 .save-state.warning{font-size:10px;width:auto;max-width:190px;color:#6d6d6d;display:flex;align-items:center}
+.qisi-v2 .save-state.warning:before{flex:none;margin:0 6px}
+.qisi-top-tools,.qisi-top-actions{display:flex;align-items:center;gap:3px;flex:none;margin:0}
+.qisi-top-actions{margin-left:11px}
+.qisi-v2 .qisi-top-tools .icon-button,.qisi-v2 .qisi-top-actions .icon-button{width:30px;height:30px;color:#868686;border-radius:6px}
+.qisi-v2 .icon-button:hover:not(:disabled){background:#f6f6f6;color:#4c4c4c}
+.qisi-v2 .app-menu-button{margin:0}
+/* No persistent rail or reserved navigation width. Opening the drawer does not resize the map. */
+.qisi-v2 .workspace{position:relative;min-height:0;background:#fcfcfc}
+.qisi-rail{position:absolute;left:10px;top:10px;bottom:12px;width:278px;max-width:calc(100% - 20px);z-index:42;display:flex;flex-direction:column;background:#fcfcfcf7;border:1px solid #dfdfdf;border-radius:11px;box-shadow:0 12px 38px #3c3c3c17;overflow:hidden;backdrop-filter:blur(12px);transform:translateX(0);opacity:1;visibility:visible;pointer-events:auto;transition:transform .18s cubic-bezier(.22,.8,.24,1),opacity .14s ease,visibility 0s linear}
+.qisi-rail:not(:has(#sidebar:not([hidden]))){transform:translateX(-14px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .16s ease,opacity .12s ease,visibility 0s linear .16s}
+.qisi-drawer-head{display:flex;align-items:center;gap:6px;height:48px;padding:0 13px;flex:none}
+.qisi-drawer-head>span{font-size:12px;color:#646464;margin-right:auto}
+.qisi-drawer-head .icon-button{width:28px;height:28px;color:#828282}
+.qisi-main-nav{display:flex;gap:3px;margin:0 13px 12px;padding:3px;background:#f6f6f6;border-radius:7px;flex:none}
+.qisi-nav-item{display:flex;align-items:center;justify-content:center;gap:5px;height:31px;flex:1;min-width:0;border-radius:5px;color:#898989;padding:0 3px;white-space:nowrap}
+.qisi-nav-item .icon{display:none}.qisi-nav-item>span{display:block;font-size:11px}
+.qisi-v2 .qisi-nav-item.active{background:#ffffff;color:#535353;box-shadow:0 1px 4px #5858580a}
+.qisi-v2 .qisi-nav-item:hover{color:#454545}
+.qisi-v2 .qisi-rail #sidebar{position:relative;inset:auto;width:100%;min-height:0;flex:1;display:flex;flex-direction:column;border:0;background:transparent;box-shadow:none;z-index:0}
+.qisi-v2 #sidebar .sidebar-top,.qisi-v2 #sidebar .panel-resizer{display:none}
+.qisi-v2 #sidebar .search-box{height:32px;margin:0 16px;border:1px solid #dfdfdf;background:#ffffff;border-radius:6px;gap:6px;padding:0 8px}
+.qisi-v2 .search-box input{font-size:11px;color:#626262}
+.qisi-v2 .search-box kbd{font-size:8px;color:#9f9f9f;border:0}
+.qisi-v2 .search-box .icon{color:#979797}
+.qisi-v2 #sidebar .sidebar-section-label{margin:19px 20px 9px;font-size:10px;letter-spacing:.02em;color:#949494}
+.qisi-v2 .sidebar-scroll{padding:0 9px 12px;scrollbar-width:none}.qisi-v2 .sidebar-scroll::-webkit-scrollbar{display:none}
+.qisi-v2 .outline-row{font-size:11px;min-height:31px;border-radius:5px;color:#777777;margin:1px 0}
+.qisi-v2 .outline-row.selected,.qisi-v2 .library-card.active{background:#f2f2f2;color:#555555}
+.qisi-v2 .outline-row:hover,.qisi-v2 .library-card:hover{background:#ececec}
+.qisi-v2 .outline-row .tree-toggle,.qisi-v2 .outline-row .note-mark{color:#9f9f9f}
+.qisi-v2 .library-card{padding:10px;border:1px solid transparent;border-radius:7px;margin:0 0 5px;background:transparent}
+.qisi-v2 .library-card .lib-info{font-family:var(--ui)}.qisi-v2 .lib-info strong{font-size:12px;font-weight:400;color:#5a5a5a}.qisi-v2 .lib-info small{font-size:9px;color:#9a9a9a}
+.qisi-v2 .library-controls{margin:0 17px 10px}.qisi-v2 .library-controls select{font-size:10px;color:#898989;border-color:#dddddd;background:#ffffff}
+.qisi-v2 .search-item strong{color:#626262}.qisi-v2 .search-item p{color:#949494}
+/* Canvas uses no decorative leaves, gradients, status band or default minimap. */
+.qisi-v2 .canvas-area{background:var(--canvas,#fcfcfc)}
+.qisi-v2 .statusbar{display:none!important}
+.qisi-v2 .map-node .fold rect{fill:#ffffff;stroke:#d9d9d9}.qisi-v2 .map-node .fold text,.qisi-v2 .map-node .note-indicator{fill:#a5a5a5}
+.qisi-v2 .map-node.selected>.selection-halo{stroke:#8c8c8c!important;stroke-width:2;opacity:.92}
+@media(hover:hover){.qisi-v2 .map-node:not(.selected):hover>.selection-halo{stroke:#b4b4b4!important;stroke-width:1.2;opacity:.4}}
+.qisi-v2 .selection-marquee{border-color:#999999;background:#a6a6a614;box-shadow:0 0 0 1px #fff8 inset}
+.qisi-v2 .node-width-grip{stroke:#a7a7a7;fill:#ffffff}
+.qisi-v2 .rich-node-editor,.qisi-v2 .relation-label-editor{border-color:#a8a8a8;background:#fffffff5;box-shadow:0 0 0 2px #aaaaaa13,0 4px 13px #3a3a3a0c}
+.qisi-v2 .rich-node-editor img.inline-picked{outline-color:#a7a7a7;box-shadow:0 0 0 2px #a8a8a818}
+.qisi-v2 .inline-image-resizer{border-color:#acacac;background:#ffffff}
+.qisi-v2 .focus-crumb{top:13px;left:17px;max-width:70%;font-size:11px;background:#ffffffe6;padding:5px 9px;border-radius:5px;z-index:8}
+.qisi-v2 .mode-hint,.qisi-v2 .relation-hint{color:#7b7b7b;background:#f9f9f9ed;border-color:#dedede;font-size:10px;border-radius:6px}
+.qisi-v2 .mode-hint{top:14px;white-space:normal;max-width:70%}
+.qisi-v2 #show-minimap{display:none!important}
+.qisi-v2 .minimap-wrap{right:19px;bottom:51px;border-color:#dedede;border-radius:8px;background:#ffffffed;box-shadow:0 4px 18px #3c3c3c08;z-index:20}
+.qisi-v2 .mini-title{color:#929292}.qisi-v2 #canvas-area:has(#inspector-dock:not(.collapsed)) .minimap-wrap{display:none!important}
+/* A single percentage opens the secondary view controls. */
+.qisi-view-control{position:absolute;right:calc(58px + var(--qisi-inspector-offset,0px));bottom:12px;z-index:24;transition:right .12s ease}
+.qisi-view-trigger{height:27px;min-width:56px;padding:0 7px;border:1px solid transparent;border-radius:5px;background:#fcfcfcc9;color:#929292;font:10px var(--ui);display:flex;align-items:center;justify-content:center;gap:7px}
+.qisi-view-trigger:hover,.qisi-view-trigger[aria-expanded=true]{border-color:#dcdcdc;background:#ffffff;color:#636363}
+.qisi-view-trigger .icon{width:10px;height:10px;transform:rotate(-90deg)}
+.qisi-view-popover{position:absolute;right:0;bottom:33px;display:flex;gap:3px;padding:5px;border:1px solid #dbdbdb;border-radius:7px;background:#fffffff5;box-shadow:0 6px 20px #3b3b3b14;white-space:nowrap}
+.qisi-view-popover .icon-button{width:30px;height:30px;color:#8b8b8b}.qisi-view-popover .separator{margin:5px 3px;height:19px}
+.qisi-locate-button{position:absolute;right:calc(16px + var(--qisi-inspector-offset,0px));bottom:11px;z-index:25;width:34px;height:34px;padding:0;border:1px solid #e1e1e1;border-radius:50%;background:#ffffff;color:#777;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px #0000000b;transition:right .12s ease,background .12s,border-color .12s,color .12s,transform .12s}
+.qisi-locate-button .icon{width:16px;height:16px}.qisi-locate-button:hover{background:#f6f6f6;border-color:#d5d5d5;color:#444;transform:translateY(-1px)}.qisi-locate-button:active{transform:translateY(0)}
+.qisi-v2 .appearance-reset[data-action="arrange-roots"]{display:none!important}
+/* Collapsed inspector is invisible, not a 32px empty strip. F4 and node selection still open it. */
+.qisi-v2 .inspector-dock{background:#fcfcfc;border-left:1px solid #dfdfdf;box-shadow:-3px 0 18px #38383803;color:#646464;overflow:visible}
+.qisi-v2 .inspector-dock.collapsed{width:0!important;min-width:0!important;max-width:0!important;flex:0 0 0!important;padding:0!important;margin:0!important;border-width:0!important;visibility:hidden;pointer-events:none;background:transparent;border-color:transparent;box-shadow:none;overflow:hidden}
+.qisi-v2 .inspector-dock.collapsed .inspector-toggle{display:none}
+.qisi-v2 .inspector-tabs{height:44px;padding:5px 10px 0;gap:2px;border-color:#e0e0e0}
+.qisi-v2 .inspector-tabs button{font:11px var(--ui);padding:8px 2px;border-radius:4px 4px 0 0;color:#959595}
+.qisi-v2 .inspector-tabs button.active{color:#5f5f5f;background:#f2f2f2;border-bottom-color:#ababab}
+.qisi-v2 .inspector-dock:not(.collapsed) .inspector-toggle{top:22px;color:#919191;background:#fcfcfc;border-color:#d9d9d9}
+.qisi-v2 #inspector-slot{scrollbar-width:none}.qisi-v2 #inspector-slot::-webkit-scrollbar{display:none}
+.qisi-v2 #inspector-slot #appearance-content,.qisi-v2 #inspector-slot #relation-content,.qisi-v2 #inspector-content-pane,.qisi-v2 #inspector-slot #detail-content{padding:17px 18px!important}
+.qisi-v2 #inspector-slot summary{font:400 12px/1.5 var(--ui);padding:3px 0 10px;color:#727272}
+.qisi-v2 #inspector-slot details{border-color:#e0e0e0;margin-bottom:13px;padding-bottom:11px}
+.qisi-v2 #inspector-slot .appearance-row{font-size:11px;min-height:31px;margin:11px 0}
+.qisi-v2 #inspector-slot .appearance-row>label,.qisi-v2 .relation-field>span{color:#8a8a8a}
+.qisi-v2 .visual-picker-trigger{height:32px;border-color:#dbdbdb;background:#ffffff;color:#858585;box-shadow:none}
+.qisi-v2 .visual-picker-trigger:hover,.qisi-v2 .visual-picker-trigger[aria-expanded=true]{border-color:#bababa;background:#f6f6f6}
+.qisi-v2 .visual-picker-art{color:#939393}.qisi-v2 .visual-picker-current-label{font-size:11px;color:#838383}.qisi-v2 .visual-picker-chevron{color:#a2a2a2}
+.qisi-v2 .visual-picker-popover{border-color:#dbdbdb;border-radius:8px;background:#fffffff7;box-shadow:0 8px 25px #37373717}
+.qisi-v2 .visual-choice{border-color:transparent;color:#7c7c7c}.qisi-v2 .visual-choice .choice-label{color:#808080}
+.qisi-v2 .visual-choice.chosen{border-color:#cecece;background:#f2f2f2;color:#636363}
+.qisi-v2 .visual-choice:hover,.qisi-v2 .visual-choice.trying{border-color:#d2d2d2;background:#f6f6f6}.qisi-v2 .visual-choice.chosen:after{background:#9c9c9c}
+.qisi-v2 .font-stepper,.qisi-v2 .appearance-color input,.qisi-v2 .dock-pair input,.qisi-v2 .dock-pair select{border-color:#dadada;border-radius:5px;color:#828282;background:#ffffff}
+.qisi-v2 .font-stepper{background:#ffffff;color:#868686}.qisi-v2 .appearance-range input,.qisi-v2 .appearance-check input{accent-color:#9c9c9c}
+.qisi-v2 .appearance-reset{background:#f6f6f6;color:#8c8c8c;border-color:#dcdcdc}
+.qisi-v2 [data-reset-diagram],.qisi-v2 [data-reset-nodes]{display:none!important}
+.qisi-style-templates{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;margin:0 0 14px;padding:10px 0 13px;border-bottom:1px solid var(--qisi-inspector-border,#e6e8e3)}
+.qisi-style-templates>label{font-size:11px;color:#6f6f6f;white-space:nowrap}
+.qisi-style-templates select{min-width:0;height:32px;padding:0 26px 0 9px;border:1px solid #e1e1e1;border-radius:6px;background:#fff;color:#555;font:11px var(--ui)}
+.qisi-style-template-actions{display:flex;gap:4px}
+.qisi-style-template-actions button{width:28px;height:28px;padding:0;border:1px solid #e1e1e1;border-radius:6px;background:#fff;color:#777;font:15px/1 var(--ui)}
+.qisi-style-template-actions button:hover:not(:disabled){background:#f6f6f6;color:#444}
+.qisi-style-template-actions button:disabled{opacity:.35;cursor:default}
+/* Same visual language as line/weight pickers, without native select dismissal. */
+.qisi-style-templates select[hidden]{display:none!important}
+.qisi-v2 .qisi-template-trigger{width:100%;max-width:none;min-width:0;justify-content:space-between;gap:6px;padding:5px 9px;font:11px var(--ui)}
+.qisi-template-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#555}
+.qisi-v2 #qisi-template-popover{background:#fff;border-color:var(--qisi-inspector-border);padding:5px;box-shadow:0 8px 25px #37373717}
+.qisi-template-list{display:flex;flex-direction:column;gap:3px;max-height:238px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.qisi-template-list::-webkit-scrollbar{display:none;width:0;height:0}
+.qisi-template-option{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;flex:none;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:#fff;color:#555;text-align:left}
+.qisi-template-option:hover,.qisi-template-option:focus-visible{background:#f6f6f6;border-color:#eaeaea;outline:1px solid #eaeaea;outline-offset:-1px}
+.qisi-template-option[aria-selected=true]{background:#f2f2f2;border-color:#dedede}
+.qisi-template-sample{width:54px;height:31px;display:block;flex:none}.qisi-template-sample svg{width:100%;height:100%;display:block}
+.qisi-template-option-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.qisi-template-name{font:11px/1.3 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qisi-template-option small{font:9px/1.2 var(--ui);color:#8b8b8b;white-space:nowrap}
+.qisi-template-badge{font:9px/1.3 var(--ui);padding:2px 4px;border-radius:4px;background:#ededed;color:#777;flex:none}
+.qisi-template-check{font:12px var(--ui);color:#858585;visibility:hidden}.qisi-template-option[aria-selected=true] .qisi-template-check{visibility:visible}
+.qisi-template-empty{margin:8px;font:11px/1.7 var(--ui);color:#888}
+
+.qisi-v2 .appearance-caption,.qisi-v2 .relation-caption,.qisi-v2 .inspector-hint{color:#9c9c9c}
+.qisi-v2 .appearance-scope,.qisi-v2 .appearance-range,.qisi-v2 .appearance-check{color:#8f8f8f}
+.qisi-v2 .appearance-range output,.qisi-v2 .appearance-color button,.qisi-v2 .font-stepper span{color:#959595}
+.qisi-v2 .appearance-scope select,.qisi-v2 .note-editor,.qisi-v2 #dock-table-source{border-color:#d9d9d9;background:#ffffff;color:#727272}
+.qisi-v2 .batch-summary strong{color:#767676}.qisi-v2 .batch-field select,.qisi-v2 .batch-field input,.qisi-v2 .relation-field input{border-color:#dbdbdb;color:#7a7a7a}
+.qisi-v2 .dock-button{color:#838383;background:#f8f8f8;border-color:#d8d8d8}.qisi-v2 .dock-image{background:#f6f6f6;border-color:#d7d7d7}
+.qisi-v2 .popup-menu{background:#fffffff7;border-color:#d9d9d9;border-radius:8px;box-shadow:0 8px 28px #39393915}
+.qisi-v2 .menu-item{font-size:12px;padding:9px 11px;border-radius:5px;color:#727272}.qisi-v2 .menu-item:hover{background:#ececec;color:#555555}.qisi-v2 .menu-item kbd{color:#a4a4a4}
+.qisi-v2 dialog{border-color:#d9d9d9;background:#ffffff;border-radius:12px;box-shadow:0 18px 60px #39393922;color:#666666}.qisi-v2 dialog::backdrop{background:#38383821;backdrop-filter:blur(2px)}
+.qisi-v2 .modal-head{border-color:#dfdfdf}.qisi-v2 .modal-head h2{font:400 21px/1.4 var(--serif);color:#5e5e5e}.qisi-v2 .modal-kicker,.qisi-v2 .modal-small{color:#9c9c9c}.qisi-v2 .modal-body{color:#777777}.qisi-v2 .modal-input{border-color:#d7d7d7;background:#ffffff}
+.qisi-v2 .template-use:hover,.qisi-v2 .command-results button.active,.qisi-v2 .command-results button:hover{background:#f0f0f0}.qisi-v2 .command-results strong{color:#6b6b6b}
+.qisi-v2 .button.primary,.qisi-v2 .modal-actions .primary{background:#818181;color:#ffffff;border-color:#818181}.qisi-v2 .button.primary:hover{background:#6e6e6e;color:#ffffff}
+.qisi-v2 .toast{background:#585858;border-color:#6d6d6d;color:#fafafa}.qisi-v2 .toast.error{background:#656565}.qisi-v2 .markdown{color:#787878}.qisi-v2 .markdown a{color:#747474;border-color:#cfcfcf}
+.qisi-v2 #canvas-area:has(#inspector-dock:not(.collapsed)) .qisi-view-control{display:none}
+@media(max-width:820px){
+ .qisi-v2 #canvas-area:has(#inspector-dock:not(.collapsed)) .qisi-locate-button{display:none}
+ .qisi-v2 .topbar{height:48px;padding:0 10px;gap:0}.qisi-brand-lockup{padding-right:11px;margin-right:11px}.qisi-v2 .brand>span{display:inline;font-size:18px}.qisi-brand-mark{width:22px;height:22px}
+ .qisi-v2 .document-head{min-width:0}.qisi-v2 .document-title{font-size:11px;max-width:210px}.qisi-v2 .save-state{display:block}
+ .qisi-v2 .inspector-dock:not(.collapsed){max-width:calc(100% - 22px);box-shadow:-5px 0 23px #38383818}
+ .qisi-rail{max-width:calc(100% - 20px);width:278px;inset:8px auto 10px 10px}
+}
+@media(max-width:540px){
+ .qisi-v2 .qisi-top-tools{display:none}.qisi-v2 .document-title{max-width:160px}.qisi-top-actions{margin-left:5px}.qisi-v2 .brand{gap:6px}
+ .qisi-v2 .save-state.warning{max-width:70px;text-overflow:ellipsis}.qisi-v2 .focus-crumb{max-width:calc(100% - 48px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .qisi-v2 .qisi-view-popover{animation:qisi-appear .12s ease-out}
+ .qisi-v2 .inspector-dock:not(.collapsed):not(.qisi-closing) #inspector-main{animation:qisi-inspector-in .18s cubic-bezier(.22,.8,.24,1)}
+ .qisi-v2 .inspector-dock.qisi-closing #inspector-main{animation:qisi-inspector-out .14s ease forwards;pointer-events:none}
+ @keyframes qisi-appear{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:none}}
+ @keyframes qisi-inspector-in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+ @keyframes qisi-inspector-out{from{opacity:1;transform:none}to{opacity:0;transform:translateX(12px)}}
+}
+@media(prefers-reduced-motion:reduce){.qisi-v2 .qisi-rail{transition:none!important}.qisi-v2 .inspector-dock #inspector-main{animation:none!important}}
+
+/* Neutral chrome, separate from document-defined node/line colors. */
+.qisi-v2 .qisi-rail,.qisi-v2 .qisi-view-popover,.qisi-v2 .popup-menu{background:#fcfcfc}
+.qisi-v2 .topbar{background:#fcfcfc}
+/* The inspector is an auxiliary layer; the canvas and brand text stay neutral. */
+body.qisi-v2{--qisi-inspector-surface:#f6f7f4;--qisi-inspector-border:#e6e8e3;--qisi-control-surface:#ffffff}
+.qisi-v2 .inspector-dock:not(.collapsed){background:var(--qisi-inspector-surface);border-left-color:var(--qisi-inspector-border)}
+.qisi-v2 .inspector-dock:not(.collapsed) .inspector-toggle{background:var(--qisi-inspector-surface);border-color:var(--qisi-inspector-border)}
+.qisi-v2 .inspector-tabs{background:transparent;border-color:var(--qisi-inspector-border)}
+.qisi-v2 .inspector-tabs button.active{background:var(--qisi-control-surface);color:#1f1f1f;border-bottom-color:#b0b4ae}
+.qisi-v2 #inspector-slot details{border-color:var(--qisi-inspector-border)}
+.qisi-v2 .inspector-hint{background:transparent;border-color:var(--qisi-inspector-border)}
+.qisi-v2 #inspector-slot :is(.visual-picker-trigger,.font-stepper,.font-stepper input,.appearance-color input,.dock-pair input,.dock-pair select,.appearance-scope select,.note-editor,#dock-table-source,.batch-field input,.relation-field input){background:var(--qisi-control-surface)}
+.qisi-v2 #visual-picker-popover{background:var(--qisi-control-surface);border-color:var(--qisi-inspector-border)}
+.qisi-v2 .brand>span,.qisi-v2 .modal-head h2{color:#1f1f1f}
+.qisi-v2 .document-title,.qisi-v2 #inspector-slot summary,.qisi-v2 #inspector-slot .appearance-row>label,.qisi-v2 .relation-field>span,.qisi-v2 .visual-picker-current-label,.qisi-v2 .visual-choice .choice-label,.qisi-v2 .batch-field,.qisi-v2 .dock-button,.qisi-v2 .markdown,.qisi-v2 .modal-body,.qisi-v2 .menu-item,.qisi-v2 .appearance-scope,.qisi-v2 .appearance-check,.qisi-v2 .appearance-range{color:#6f6f6f}
+.qisi-v2 .font-stepper,.qisi-v2 .font-stepper span,.qisi-v2 .visual-picker-art,.qisi-v2 .appearance-color input,.qisi-v2 .dock-pair input,.qisi-v2 .dock-pair select,.qisi-v2 .appearance-scope select,.qisi-v2 .note-editor,.qisi-v2 #dock-table-source,.qisi-v2 .batch-field input,.qisi-v2 .relation-field input{color:#555555;border-color:#eaeaea}
+.qisi-v2 .visual-picker-trigger,.qisi-v2 .dock-button{border-color:#eaeaea;background:#ffffff}
+.qisi-v2 .visual-choice:hover,.qisi-v2 .visual-choice.trying{background:#f6f6f6;border-color:#eaeaea}
+.qisi-v2 .visual-choice.chosen{background:#f2f2f2;border-color:#dedede}
+.qisi-v2 .relation-selection-halo{stroke:#8c8c8c}
+.qisi-v2 .save-state.warning:before{background:#aa7539}.qisi-v2 .save-state.warning{color:#895c29}.qisi-v2 .toast.error{background:#884d4d}

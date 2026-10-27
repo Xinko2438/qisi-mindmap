@@ -1,0 +1,9 @@
+/* 栖思 interaction transitions.
+   Presentation-only: nothing here is written into node, map, template, snapshot or export data.
+   The node/edge entry motion itself is driven from interaction.js with the Web Animations API,
+   so this file only carries the inline editor's companion fade. */
+@media (prefers-reduced-motion: no-preference){
+ #inline-editor.qisi-creation-in{animation:qisi-creation-editor 165ms cubic-bezier(.22,.8,.24,1)}
+ @keyframes qisi-creation-editor{from{opacity:.32}to{opacity:1}}
+}
+

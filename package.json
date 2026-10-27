@@ -1,0 +1,15 @@
+{
+  "name": "qisi-mindmap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first mind mapping application",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test candidate.test.cjs tests/forest.test.cjs tests/appearance.test.cjs tests/relations.test.cjs",
+    "test:browser": "node tests/browser-integration.cjs"
+  },
+  "license": "MIT"
+}

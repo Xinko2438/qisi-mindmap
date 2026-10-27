@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="referrer" content="no-referrer">
+<title>思维导图工作台</title>
+<meta name="application-name" content="思维导图工作台">
+<meta name="theme-color" content="#426957">
+<link id="app-favicon" rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23426957'/%3E%3Cpath d='M9 16h7V9h7M16 16v7h7' fill='none' stroke='%23e9f2ec' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='5' y='12' width='8' height='8' rx='2' fill='%23fff'/%3E%3Crect x='20' y='5' width='7' height='7' rx='2' fill='%23d4e4fa'/%3E%3Crect x='20' y='20' width='7' height='7' rx='2' fill='%23f5dfae'/%3E%3C/svg%3E">
+<style>/*__STYLE__*/
+/*__WORKSTYLE__*/
+/*__RELSTYLE__*/
+/*__CONTENTSTYLE__*/
+/*__INSPECTORSTYLE__*/
+/*__SELECTIONSTYLE__*/
+/*__INLINESTYLE__*/
+/*__INTERACTIONSTYLE__*/</style>
+</head>
+<body>
+<svg class="icon-defs" aria-hidden="true"><defs>
+<symbol id="i-tree" viewBox="0 0 24 24"><path d="M5 4v16M5 7h13M5 17h13M12 7v10"/><rect x="2.5" y="1.5" width="5" height="5" rx="1"/><rect x="16" y="4.5" width="5" height="5" rx="1"/><rect x="16" y="14.5" width="5" height="5" rx="1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5-11 11H4v-5L15 4ZM13 6l5 5"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h10a7 7 0 0 1 0 14" transform="translate(1,-2)"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H11a7 7 0 0 0 0 14" transform="translate(-1,-2)"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 16V3m-4 4 4-4 4 4M4 16v5h16v-5"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 16v1"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m10 7 3-3a5 5 0 0 1 7 7l-3 3M14 17l-3 3a5 5 0 0 1-7-7l3-3m1 9 10-10"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 6-10 6L2 9l10-6ZM2 13l10 6 10-6M2 17l10 6 10-6" transform="translate(0,-1)"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C8 2 4 3 2 4v16c3-2 7-2 10 0 3-2 7-2 10 0V4c-3-2-7-2-10 1Zm0 0v15"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v6l4 2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3V5Z"/></symbol>
+<symbol id="i-sibling" viewBox="0 0 24 24"><path d="M5 3v18M5 8h13M5 17h13m-4-4 4 4-4 4"/></symbol>
+<symbol id="i-style" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="8" cy="18" r="2" fill="white"/></symbol></defs></svg>
+<header class="topbar">
+ <button class="brand brand-toggle" data-action="toggle-sidebar" aria-label="显示或收起侧栏" title="显示 / 收起侧栏（B）"><svg class="icon brand-icon"><use href="#i-tree"/></svg><span>枝间</span><small>思维工作台</small></button>
+ <div class="document-head"><button id="document-title" class="document-title" data-action="rename-map" title="重命名导图">未命名导图</button><button id="save-status" class="save-state" data-action="save-details" title="查看保存与备份状态" aria-live="polite">正在打开</button></div>
+ <div hidden class="legacy-controls"><button class="icon-button" data-action="undo" id="undo-btn" aria-label="撤销" title="撤销 Ctrl+Z"><svg class="icon"><use href="#i-undo"/></svg></button><button class="icon-button" data-action="redo" id="redo-btn" aria-label="重做" title="重做 Ctrl+Shift+Z"><svg class="icon"><use href="#i-redo"/></svg></button><i class="separator"></i><button class="button quiet" data-action="import"><svg class="icon"><use href="#i-import"/></svg><span>导入</span></button><button class="icon-button" data-action="help" aria-label="使用帮助" title="快捷键与数据说明"><svg class="icon"><use href="#i-help"/></svg></button><button class="button save-button" data-action="save"><svg class="icon"><use href="#i-save"/></svg><span>保存文件</span></button><button class="icon-button export-button" data-action="export-menu" aria-label="导出与备份" title="导出与备份"><svg class="icon"><use href="#i-export"/></svg></button></div>
+ <button id="app-menu-button" class="icon-button app-menu-button" data-action="app-menu" title="全部操作 · Ctrl K" aria-label="全部操作" aria-haspopup="menu"><svg class="icon"><use href="#i-more"/></svg></button>
+</header>
+<div id="conflict-banner" class="conflict-banner" hidden role="alert"><span id="conflict-text">其他窗口已更新这份资料库。当前窗口已暂停自动保存。</span><button data-action="load-remote">加载另一窗口版本</button><button data-action="export-json">备份当前窗口</button><button data-action="keep-copy">另存当前导图副本</button></div>
+<main class="workspace" id="workspace">
+ <aside class="sidebar" id="sidebar" hidden>
+  <div class="sidebar-top"><div class="tabs" role="tablist" aria-label="侧栏视图"><button id="tab-outline" class="tab active" role="tab" aria-selected="true" data-action="tab-outline">大纲</button><button id="tab-library" class="tab" role="tab" aria-selected="false" data-action="tab-library">导图库</button></div><button class="icon-button small" data-action="toggle-sidebar" aria-label="收起侧栏"><svg class="icon"><use href="#i-panel"/></svg></button></div>
+  <label class="search-box"><svg class="icon"><use href="#i-search"/></svg><input id="search" placeholder="搜索节点与备注" autocomplete="off" aria-label="搜索节点与备注"><kbd id="search-key">Ctrl F</kbd><button id="search-clear" class="search-clear" data-action="clear-search" aria-label="清空搜索" hidden>×</button></label>
+  <div class="sidebar-section-label"><span id="sidebar-label">当前导图</span><button hidden class="text-button" data-action="new-map">＋ 新建</button></div>
+  <div id="library-controls" class="library-controls" hidden><label for="library-sort">排序</label><select id="library-sort" aria-label="导图库排序"><option value="manual">原有顺序</option><option value="updated">最近修改</option><option value="title">名称排序</option></select></div>
+  <div class="sidebar-scroll" id="sidebar-scroll"><div id="outline" role="tree" aria-label="节点大纲"></div><div id="search-results" hidden></div><div id="library-list" hidden></div></div>
+  <div hidden class="sidebar-footer"><button data-action="templates"><svg class="icon"><use href="#i-folder"/></svg>模板库<small>复用结构</small></button><button data-action="command-palette"><svg class="icon"><use href="#i-search"/></svg>全库查找<kbd>Ctrl K</kbd></button><button data-action="references"><svg class="icon"><use href="#i-book"/></svg>参考资料<span id="docs-count"></span></button><button data-action="history"><svg class="icon"><use href="#i-history"/></svg>版本与恢复</button></div>
+ </aside>
+ <section class="canvas-area" id="canvas-area" aria-label="导图编辑区域">
+  <svg id="canvas" tabindex="0" role="application" aria-label="思维导图。右键拖动画布，双击编辑节点，Tab 新建子节点。"><g id="canvas-backdrop" pointer-events="none"></g><g id="world"><g id="edges"></g><g id="relation-lines"></g><g id="nodes"></g><g id="relation-labels"></g><g id="drag-preview" pointer-events="none"></g><g id="relation-overlay"></g></g></svg>
+  <div hidden class="floating-toolbar left-toolbar"><button id="show-sidebar" class="icon-button" data-action="toggle-sidebar" hidden title="展开侧栏" aria-label="展开侧栏"><svg class="icon"><use href="#i-panel"/></svg></button><button class="tool-button" data-action="add-child" title="新建子节点 Tab"><svg class="icon"><use href="#i-plus"/></svg><span>子节点</span></button><button class="tool-button" data-action="add-sibling" title="新建同级 Enter"><svg class="icon"><use href="#i-sibling"/></svg><span>同级</span></button><i class="separator"></i><button class="tool-button" data-action="edit" title="编辑 F2 / 双击"><svg class="icon"><use href="#i-edit"/></svg><span>编辑</span></button><button class="tool-button" data-action="note" title="节点详情与备注"><svg class="icon"><use href="#i-note"/></svg><span>备注</span></button><button class="icon-button" data-action="node-menu" aria-label="更多节点操作" title="更多操作"><svg class="icon"><use href="#i-more"/></svg></button></div>
+  <div hidden class="floating-toolbar right-toolbar"><button id="appearance-button" class="tool-button" data-action="appearance" aria-expanded="false" aria-controls="appearance-panel" title="画布、连线与文字外观"><svg class="icon"><use href="#i-style"/></svg><span>外观</span></button><i class="separator"></i><button class="tool-button" data-action="level-menu"><svg class="icon"><use href="#i-layers"/></svg><span>展开层级</span><span class="down-arrow">⌄</span></button><i class="separator"></i><button class="tool-button" data-action="view-menu"><svg class="icon"><use href="#i-tree"/></svg><span>视图</span><span class="down-arrow">⌄</span></button></div>
+  <div class="focus-crumb" id="focus-crumb" hidden><button data-action="exit-focus">返回全图</button><span>/</span><span id="focus-label"></span></div>
+  <div id="selection-marquee" class="selection-marquee" hidden></div>
+  <div class="mode-hint" id="mode-hint" hidden role="status"></div>
+  <p class="relation-hint" id="relation-hint" role="status" hidden></p>
+  <aside id="relation-panel" class="relation-panel" hidden aria-label="关系线设置"><header><h2>关系线</h2><button id="relation-close" class="icon-button" aria-label="关闭关系线设置">×</button></header><div id="relation-content"></div></aside>
+  <aside id="inspector-dock" class="inspector-dock" aria-label="快速编辑"><button id="inspector-toggle" class="inspector-toggle" aria-label="展开或收起编辑面板">›</button><div id="inspector-resizer" class="inspector-resizer" role="separator" tabindex="0" aria-label="调整右侧编辑面板宽度" aria-orientation="vertical"></div><div id="inspector-main"><nav class="inspector-tabs" role="tablist" aria-label="编辑类别"><button data-inspector-tab="properties" role="tab" title="节点属性 · A">属性</button><button data-inspector-tab="content" role="tab" title="图片 I / 表格 T">图文</button><button data-inspector-tab="notes" role="tab" title="备注 · N">备注</button><button data-inspector-tab="diagram" role="tab">画布</button><button id="inspector-relation-tab" data-inspector-tab="relation" role="tab" hidden>关系</button></nav><div id="inspector-slot"><section id="inspector-content-pane" hidden></section></div></div></aside><input id="dock-image-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+ <div id="inline-editor" class="inline-editor rich-node-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="编辑节点内容" spellcheck="false" hidden></div><button id="inline-image-resizer" class="inline-image-resizer" type="button" aria-label="拖动调整图片大小" title="拖动调整图片大小" hidden></button><input id="relation-label-editor" class="relation-label-editor" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-label="编辑关系说明" hidden>
+  <div class="drag-ghost" id="drag-ghost" hidden></div>
+  <div hidden class="bottom-tools"><div class="floating-toolbar zoom-bar"><button class="icon-button" data-action="zoom-out" aria-label="缩小"><svg class="icon"><use href="#i-minus"/></svg></button><button id="legacy-zoom-label" class="zoom-label" data-action="zoom-reset" title="恢复 100%">100%</button><button class="icon-button" data-action="zoom-in" aria-label="放大"><svg class="icon"><use href="#i-plus"/></svg></button><i class="separator"></i><button class="icon-button" data-action="fit" title="适合窗口（1）" aria-label="适合窗口"><svg class="icon"><use href="#i-fit"/></svg></button><button class="icon-button" data-action="center-selection" title="居中选中节点（2）" aria-label="居中选中节点"><svg class="icon"><use href="#i-target"/></svg></button></div></div>
+  <div id="minimap-wrap" class="minimap-wrap"><button class="mini-title" data-action="toggle-minimap"><span>导航图</span><span>−</span></button><svg id="minimap" viewBox="0 0 174 100" aria-label="导航小地图，点击定位"></svg></div><button id="show-minimap" class="icon-button mini-reopen" hidden data-action="toggle-minimap" aria-label="显示导航图"><svg class="icon"><use href="#i-tree"/></svg></button>
+  <aside id="appearance-panel" class="appearance-panel" hidden aria-label="外观设置"><header class="appearance-heading"><div></div><button id="appearance-close" class="icon-button" aria-label="关闭外观设置"><svg class="icon"><use href="#i-close"/></svg></button></header><div class="appearance-tabs" role="tablist" aria-label="外观分类"><button id="appearance-diagram-tab" role="tab">画布与连线</button><button id="appearance-node-tab" role="tab">节点与文字</button></div><div id="appearance-content" class="appearance-content"></div><footer class="appearance-foot">Ctrl + = / − 调选中节点字号<br>实时应用 · 支持撤销 · 随导图保存</footer></aside>
+  <aside id="detail-panel" class="detail-panel" hidden aria-label="节点详情"><div class="panel-top"><span id="detail-kicker">节点详情</span><div class="reader-tools"><button data-action="reader-minus" aria-label="缩小备注文字" title="缩小备注文字">A−</button><span id="reader-font">14 px</span><button data-action="reader-plus" aria-label="放大备注文字" title="放大备注文字">A＋</button><button id="reader-wide" class="icon-button" data-action="reader-wide" aria-pressed="false" title="展开阅读面板" aria-label="展开阅读面板"><svg class="icon"><use href="#i-fit"/></svg></button></div><button class="icon-button" data-action="close-detail" aria-label="关闭详情"><svg class="icon"><use href="#i-close"/></svg></button></div><div id="detail-content"></div></aside>
+ </section>
+</main>
+<footer class="statusbar"><span id="node-stats"></span><span id="selection-status"></span><span class="quiet-tip">F2 编辑 · Ctrl 拖动框选 · Ctrl K 命令</span><span id="zoom-label" class="status-zoom">100%</span><span class="status-end">离线工作台 <span class="version">0.15.2</span></span></footer>
+<div class="popup-menu" id="popup-menu" role="menu" hidden></div><div id="toasts" class="toasts" aria-live="polite"></div>
+<dialog id="modal"><div class="modal-head"><div><span id="modal-kicker" class="modal-kicker"></span><h2 id="modal-title"></h2></div><button class="icon-button" id="modal-close" aria-label="关闭对话框"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="modal-body" id="modal-body"></div><div class="modal-actions" id="modal-actions"></div></dialog>
+<input id="template-input" type="file" accept=".json" hidden>
+<input id="content-image-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+<input id="import-input" type="file" accept=".json,.md,.markdown,.txt,.opml" hidden>
+<script id="seed" type="application/json">/*__SEED__*/</script>
+<script>/*__VISUAL__*/</script>
+<script>/*__CONTENTCORE__*/</script>
+<script>/*__RELCORE__*/</script>
+<script>/*__INLINECORE__*/</script>
+<script>/*__CORE__*/</script>
+<script>/*__PREVIEWCORE__*/</script>
+<script>/*__SELECTCORE__*/</script>
+<script>/*__GRAPHICS__*/</script>
+<script>/*__REUSE__*/</script>
+<script>/*__FILES__*/</script>
+<script>/*__FEATURES__*/</script>
+<script>/*__APPEARANCE__*/</script>
+<script>/*__DRAG__*/</script>
+<script>/*__WORKSPACE__*/</script>
+<script>/*__RELUI__*/</script>
+<script>/*__CONTENTUI__*/</script>
+<script>/*__CLIPCORE__*/</script>
+<script>/*__CLIPUI__*/</script>
+<script>/*__INSPECTOR__*/</script>
+<script>/*__SELECTUI__*/</script>
+<script>/*__INLINEEDITOR__*/</script>
+<script>/*__CANVASINTERACTIONS__*/</script>
+<script>/*__VISUALCHOICES__*/</script>
+<script>/*__APP__*/</script>
+</body></html>

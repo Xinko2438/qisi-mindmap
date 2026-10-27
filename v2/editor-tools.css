@@ -1,0 +1,25 @@
+/* Compact multi-selection inspector. Keep the four visual choices in a 2 × 2 grid. */
+#inspector-dock .batch-panel{padding:14px 16px}
+#inspector-dock .batch-summary{gap:8px;align-items:center;margin-bottom:12px}
+#inspector-dock .batch-summary strong{font:400 13px var(--ui);color:#666;white-space:nowrap}
+#inspector-dock .batch-summary small{display:none}
+#inspector-dock .batch-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 10px;align-items:start}
+#inspector-dock .batch-field{grid-column:auto!important;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;min-height:0;margin:0;padding:0;text-align:left;font:11px var(--ui);color:#777}
+#inspector-dock .batch-field:has([data-batch-field=fontSize]){grid-column:1/-1!important;display:grid;grid-template-columns:1fr 116px;align-items:center}
+#inspector-dock .batch-field .visual-picker-trigger{width:100%;min-width:0;max-width:none;height:34px;min-height:34px;margin:0;justify-content:flex-start;padding:4px 7px}
+#inspector-dock .batch-field .visual-picker-art{width:34px;min-width:0;flex:0 0 34px}
+#inspector-dock .batch-field .visual-picker-current-label{font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#inspector-dock .batch-field .visual-picker-chevron{margin-left:auto}
+#inspector-dock .batch-field.visual-color-row{display:grid;grid-template-columns:minmax(0,1fr) 29px;gap:6px 4px}
+#inspector-dock .batch-field.visual-color-row>span{grid-column:1/-1;min-height:13px}
+#inspector-dock .batch-field.visual-color-row input{width:100%;height:32px;min-width:0;padding:5px 6px;font-size:10px}
+#inspector-dock .batch-field.visual-color-row .visual-color-trigger{height:32px;width:29px;min-width:29px;padding:2px}
+#inspector-dock .batch-actions{margin-top:12px;gap:6px}
+#inspector-dock .batch-note{margin-top:10px;color:#999;font:10px/1.5 var(--ui)}
+.qisi-summary-button{margin-left:auto;padding:4px 8px;border:1px solid #dedede;border-radius:6px;background:#fff;color:#666;font:11px var(--ui)}
+.qisi-shortcut-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 22px;padding:8px 0;font-size:12px}
+.qisi-shortcut-grid kbd{font:11px var(--ui);color:#666;background:#f5f5f5;padding:4px 7px;border-radius:4px}
+.qisi-command{width:100%;text-align:left;display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:0;border-radius:5px;background:#fff;color:#555}
+.qisi-command:hover{background:#f6f6f6}.qisi-command strong{font-weight:400}.qisi-command small{color:#999}
+#qisi-extra-commands{border-bottom:1px solid #eaeaea;margin-bottom:5px;padding-bottom:5px}
+@media(max-width:560px){#inspector-dock .batch-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#inspector-dock .batch-panel{padding:12px}.qisi-shortcut-grid{gap:10px;font-size:11px}}

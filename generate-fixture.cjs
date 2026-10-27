@@ -1,0 +1,2 @@
+const fs=require('fs'),C=require('./src/core.js'),R=require('./src/reuse.js');
+const m=C.newMap('示例中心');for(let i=0;i<47;i++)C.addNode(m,m.rootId,'示例节点 '+(i+1));let id=m.nodes[m.rootId].children[0];m.nodes.motion={...m.nodes[id],id:'motion'};delete m.nodes[id];m.nodes[m.rootId].children[0]='motion';let lib=R.library(m);delete lib.minEditor;lib.docs=Array.from({length:9},(_,i)=>({id:'example-'+i,title:'示例资料 '+(i+1),note:'通用测试说明'}));fs.writeFileSync('tests/fixtures/neutral-seed.json',JSON.stringify(lib,null,2));

@@ -1,0 +1,2 @@
+if(b.inlineTitle)html+=I.markup(b.inlineTitle,s,b.w);else {html+=`<text class="node-title" x="${b.w/2}" y="${(b.content?.titleHeight||b.h)/2-total/2+b.size+1}" text-anchor="middle" font-family="${E(s.stack)}" font-size="${b.size}" font-weight="${s.weight}" fill="${s.text}">`;
+ b.lines.forEach((line,i)=>html+=`<tspan x="${b.w/2}" dy="${i?lh:0}">${E(line)}</tspan>`);html+='</text>';}

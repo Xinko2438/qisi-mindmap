@@ -1,0 +1,468 @@
+{
+  "format": "zhijian",
+  "version": 1,
+  "libraryId": "lib-95c9749b-45c0-4d4e-9e6a-2947f8b1c3ac",
+  "activeId": "map-cc055cef-9a33-4d98-a013-a10d19d493b7",
+  "maps": [
+    {
+      "id": "map-cc055cef-9a33-4d98-a013-a10d19d493b7",
+      "title": "示例中心",
+      "rootId": "n-6f5502be-2595-47d7-80a8-7f21cab65290",
+      "nodes": {
+        "n-6f5502be-2595-47d7-80a8-7f21cab65290": {
+          "id": "n-6f5502be-2595-47d7-80a8-7f21cab65290",
+          "title": "示例中心",
+          "note": "",
+          "children": [
+            "motion",
+            "n-78f1ac64-09ea-4e0e-879c-47e7234d5682",
+            "n-ef9ec753-5a1b-48ad-848f-8e45a6c12bcf",
+            "n-5b4e218e-8eba-41f1-a932-cdd6caafac12",
+            "n-3b216299-dab3-4693-b332-b61bcbfdfb4a",
+            "n-1acbf441-c7e8-409a-b906-e0a79b4a098e",
+            "n-f8a62381-3809-4d51-ace7-ffdbff3e5a17",
+            "n-e2180b35-ad03-4751-bfd5-3ce3ca2fa69b",
+            "n-42b771ab-b761-4253-abb9-0ca5958c528b",
+            "n-e9fddd00-f177-410a-9a69-05cbea74cf6a",
+            "n-b1a5bb79-4ef7-456d-bc4d-9f2fb1cad2d7",
+            "n-93f484c9-090f-4932-b426-6911233ae127",
+            "n-176be9ab-7e83-403f-9827-e6b540a635f1",
+            "n-d8f89c5f-390f-474b-8a36-a6ff98468f1a",
+            "n-281f1422-b343-49a4-9ad6-62e7f05059ed",
+            "n-5985c355-c9ea-4c3f-908b-794e438f5437",
+            "n-1416551e-aa72-456a-917c-a16447f23a73",
+            "n-e38648ea-151a-4047-b0ec-3a551cbdf559",
+            "n-cde617d2-95a0-4052-bf5f-9f81479332f5",
+            "n-88167109-8c70-4b4b-9981-5d79f1dd503f",
+            "n-b0658095-5313-44f6-8017-59b4c448c098",
+            "n-bc39c471-9af8-432b-8353-5935eb81b120",
+            "n-8a505d9f-d4f7-42a6-8859-f673aa29bfa6",
+            "n-6376045f-e3e2-4b9d-9f8c-98bffae44d64",
+            "n-252f4d5b-9f23-4542-8f24-3c26439ddbdd",
+            "n-fce6b28f-c70c-4708-9774-a53ca4771cd4",
+            "n-818495a4-59dc-41b2-a533-053b0a7f68f7",
+            "n-51ae3a76-7870-4dfa-a899-b1562b83f808",
+            "n-7779ff6f-4bcc-4909-9ffd-3349febf745b",
+            "n-1bb29eeb-7545-4035-91ea-88023bbcfe0f",
+            "n-d76c61bd-ec8e-48b8-84d8-42981ad1cd74",
+            "n-42dd41b6-9295-4fca-921d-d7cc577861da",
+            "n-cda0c1f9-3e31-4a07-811e-ebea7b84107e",
+            "n-90a89036-98b5-4937-9634-7f8767154c3c",
+            "n-7fe560ad-3464-49aa-b7d3-dd9ee1ff5c1d",
+            "n-725c0f8e-8882-4ea3-a2f2-e98471f1e1b9",
+            "n-f5c393f6-c9bb-4e34-86bd-4348777a9863",
+            "n-b9b39301-ac9f-480d-a369-1828e5a37a3c",
+            "n-28b1163c-cb36-4ba9-bc19-adaa4c87b682",
+            "n-8cfa129f-12b5-447f-9ee8-30c528789c93",
+            "n-0318a7b5-afa1-43f8-817d-eb019a551748",
+            "n-a6ad42bb-56ec-4c56-a2e2-52e10c9b1444",
+            "n-675d1e71-7f4d-4144-98b1-ba32dbc88e0c",
+            "n-a7add837-7e68-4136-923a-d7657dd4f4d5",
+            "n-82728830-06c8-47b5-a1ad-9cfb5d360d71",
+            "n-80845d88-95bd-4c1a-9bdc-f714872a1638",
+            "n-89a8550f-3c3e-496a-951a-9d3dfecf8c3b"
+          ],
+          "collapsed": false
+        },
+        "n-78f1ac64-09ea-4e0e-879c-47e7234d5682": {
+          "id": "n-78f1ac64-09ea-4e0e-879c-47e7234d5682",
+          "title": "示例节点 2",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-ef9ec753-5a1b-48ad-848f-8e45a6c12bcf": {
+          "id": "n-ef9ec753-5a1b-48ad-848f-8e45a6c12bcf",
+          "title": "示例节点 3",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-5b4e218e-8eba-41f1-a932-cdd6caafac12": {
+          "id": "n-5b4e218e-8eba-41f1-a932-cdd6caafac12",
+          "title": "示例节点 4",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-3b216299-dab3-4693-b332-b61bcbfdfb4a": {
+          "id": "n-3b216299-dab3-4693-b332-b61bcbfdfb4a",
+          "title": "示例节点 5",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-1acbf441-c7e8-409a-b906-e0a79b4a098e": {
+          "id": "n-1acbf441-c7e8-409a-b906-e0a79b4a098e",
+          "title": "示例节点 6",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-f8a62381-3809-4d51-ace7-ffdbff3e5a17": {
+          "id": "n-f8a62381-3809-4d51-ace7-ffdbff3e5a17",
+          "title": "示例节点 7",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-e2180b35-ad03-4751-bfd5-3ce3ca2fa69b": {
+          "id": "n-e2180b35-ad03-4751-bfd5-3ce3ca2fa69b",
+          "title": "示例节点 8",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-42b771ab-b761-4253-abb9-0ca5958c528b": {
+          "id": "n-42b771ab-b761-4253-abb9-0ca5958c528b",
+          "title": "示例节点 9",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-e9fddd00-f177-410a-9a69-05cbea74cf6a": {
+          "id": "n-e9fddd00-f177-410a-9a69-05cbea74cf6a",
+          "title": "示例节点 10",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-b1a5bb79-4ef7-456d-bc4d-9f2fb1cad2d7": {
+          "id": "n-b1a5bb79-4ef7-456d-bc4d-9f2fb1cad2d7",
+          "title": "示例节点 11",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-93f484c9-090f-4932-b426-6911233ae127": {
+          "id": "n-93f484c9-090f-4932-b426-6911233ae127",
+          "title": "示例节点 12",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-176be9ab-7e83-403f-9827-e6b540a635f1": {
+          "id": "n-176be9ab-7e83-403f-9827-e6b540a635f1",
+          "title": "示例节点 13",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-d8f89c5f-390f-474b-8a36-a6ff98468f1a": {
+          "id": "n-d8f89c5f-390f-474b-8a36-a6ff98468f1a",
+          "title": "示例节点 14",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-281f1422-b343-49a4-9ad6-62e7f05059ed": {
+          "id": "n-281f1422-b343-49a4-9ad6-62e7f05059ed",
+          "title": "示例节点 15",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-5985c355-c9ea-4c3f-908b-794e438f5437": {
+          "id": "n-5985c355-c9ea-4c3f-908b-794e438f5437",
+          "title": "示例节点 16",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-1416551e-aa72-456a-917c-a16447f23a73": {
+          "id": "n-1416551e-aa72-456a-917c-a16447f23a73",
+          "title": "示例节点 17",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-e38648ea-151a-4047-b0ec-3a551cbdf559": {
+          "id": "n-e38648ea-151a-4047-b0ec-3a551cbdf559",
+          "title": "示例节点 18",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-cde617d2-95a0-4052-bf5f-9f81479332f5": {
+          "id": "n-cde617d2-95a0-4052-bf5f-9f81479332f5",
+          "title": "示例节点 19",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-88167109-8c70-4b4b-9981-5d79f1dd503f": {
+          "id": "n-88167109-8c70-4b4b-9981-5d79f1dd503f",
+          "title": "示例节点 20",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-b0658095-5313-44f6-8017-59b4c448c098": {
+          "id": "n-b0658095-5313-44f6-8017-59b4c448c098",
+          "title": "示例节点 21",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-bc39c471-9af8-432b-8353-5935eb81b120": {
+          "id": "n-bc39c471-9af8-432b-8353-5935eb81b120",
+          "title": "示例节点 22",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-8a505d9f-d4f7-42a6-8859-f673aa29bfa6": {
+          "id": "n-8a505d9f-d4f7-42a6-8859-f673aa29bfa6",
+          "title": "示例节点 23",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-6376045f-e3e2-4b9d-9f8c-98bffae44d64": {
+          "id": "n-6376045f-e3e2-4b9d-9f8c-98bffae44d64",
+          "title": "示例节点 24",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-252f4d5b-9f23-4542-8f24-3c26439ddbdd": {
+          "id": "n-252f4d5b-9f23-4542-8f24-3c26439ddbdd",
+          "title": "示例节点 25",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-fce6b28f-c70c-4708-9774-a53ca4771cd4": {
+          "id": "n-fce6b28f-c70c-4708-9774-a53ca4771cd4",
+          "title": "示例节点 26",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-818495a4-59dc-41b2-a533-053b0a7f68f7": {
+          "id": "n-818495a4-59dc-41b2-a533-053b0a7f68f7",
+          "title": "示例节点 27",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-51ae3a76-7870-4dfa-a899-b1562b83f808": {
+          "id": "n-51ae3a76-7870-4dfa-a899-b1562b83f808",
+          "title": "示例节点 28",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-7779ff6f-4bcc-4909-9ffd-3349febf745b": {
+          "id": "n-7779ff6f-4bcc-4909-9ffd-3349febf745b",
+          "title": "示例节点 29",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-1bb29eeb-7545-4035-91ea-88023bbcfe0f": {
+          "id": "n-1bb29eeb-7545-4035-91ea-88023bbcfe0f",
+          "title": "示例节点 30",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-d76c61bd-ec8e-48b8-84d8-42981ad1cd74": {
+          "id": "n-d76c61bd-ec8e-48b8-84d8-42981ad1cd74",
+          "title": "示例节点 31",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-42dd41b6-9295-4fca-921d-d7cc577861da": {
+          "id": "n-42dd41b6-9295-4fca-921d-d7cc577861da",
+          "title": "示例节点 32",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-cda0c1f9-3e31-4a07-811e-ebea7b84107e": {
+          "id": "n-cda0c1f9-3e31-4a07-811e-ebea7b84107e",
+          "title": "示例节点 33",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-90a89036-98b5-4937-9634-7f8767154c3c": {
+          "id": "n-90a89036-98b5-4937-9634-7f8767154c3c",
+          "title": "示例节点 34",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-7fe560ad-3464-49aa-b7d3-dd9ee1ff5c1d": {
+          "id": "n-7fe560ad-3464-49aa-b7d3-dd9ee1ff5c1d",
+          "title": "示例节点 35",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-725c0f8e-8882-4ea3-a2f2-e98471f1e1b9": {
+          "id": "n-725c0f8e-8882-4ea3-a2f2-e98471f1e1b9",
+          "title": "示例节点 36",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-f5c393f6-c9bb-4e34-86bd-4348777a9863": {
+          "id": "n-f5c393f6-c9bb-4e34-86bd-4348777a9863",
+          "title": "示例节点 37",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-b9b39301-ac9f-480d-a369-1828e5a37a3c": {
+          "id": "n-b9b39301-ac9f-480d-a369-1828e5a37a3c",
+          "title": "示例节点 38",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-28b1163c-cb36-4ba9-bc19-adaa4c87b682": {
+          "id": "n-28b1163c-cb36-4ba9-bc19-adaa4c87b682",
+          "title": "示例节点 39",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-8cfa129f-12b5-447f-9ee8-30c528789c93": {
+          "id": "n-8cfa129f-12b5-447f-9ee8-30c528789c93",
+          "title": "示例节点 40",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-0318a7b5-afa1-43f8-817d-eb019a551748": {
+          "id": "n-0318a7b5-afa1-43f8-817d-eb019a551748",
+          "title": "示例节点 41",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-a6ad42bb-56ec-4c56-a2e2-52e10c9b1444": {
+          "id": "n-a6ad42bb-56ec-4c56-a2e2-52e10c9b1444",
+          "title": "示例节点 42",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-675d1e71-7f4d-4144-98b1-ba32dbc88e0c": {
+          "id": "n-675d1e71-7f4d-4144-98b1-ba32dbc88e0c",
+          "title": "示例节点 43",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-a7add837-7e68-4136-923a-d7657dd4f4d5": {
+          "id": "n-a7add837-7e68-4136-923a-d7657dd4f4d5",
+          "title": "示例节点 44",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-82728830-06c8-47b5-a1ad-9cfb5d360d71": {
+          "id": "n-82728830-06c8-47b5-a1ad-9cfb5d360d71",
+          "title": "示例节点 45",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-80845d88-95bd-4c1a-9bdc-f714872a1638": {
+          "id": "n-80845d88-95bd-4c1a-9bdc-f714872a1638",
+          "title": "示例节点 46",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "n-89a8550f-3c3e-496a-951a-9d3dfecf8c3b": {
+          "id": "n-89a8550f-3c3e-496a-951a-9d3dfecf8c3b",
+          "title": "示例节点 47",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        },
+        "motion": {
+          "id": "motion",
+          "title": "示例节点 1",
+          "note": "",
+          "children": [],
+          "collapsed": false
+        }
+      },
+      "relations": [],
+      "layout": "both",
+      "view": {
+        "x": 0,
+        "y": 0,
+        "k": 1
+      },
+      "updatedAt": "2026-10-27T03:00:43.395Z",
+      "roots": [
+        "n-6f5502be-2595-47d7-80a8-7f21cab65290"
+      ],
+      "rootPositions": {
+        "n-6f5502be-2595-47d7-80a8-7f21cab65290": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "docs": [
+    {
+      "id": "example-0",
+      "title": "示例资料 1",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-1",
+      "title": "示例资料 2",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-2",
+      "title": "示例资料 3",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-3",
+      "title": "示例资料 4",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-4",
+      "title": "示例资料 5",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-5",
+      "title": "示例资料 6",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-6",
+      "title": "示例资料 7",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-7",
+      "title": "示例资料 8",
+      "note": "通用测试说明"
+    },
+    {
+      "id": "example-8",
+      "title": "示例资料 9",
+      "note": "通用测试说明"
+    }
+  ],
+  "snapshots": [],
+  "templates": [],
+  "revision": "",
+  "writer": "",
+  "updatedAt": ""
+}
