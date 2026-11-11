@@ -484,7 +484,7 @@ body.qisi-v2{--qisi-inspector-surface:#f6f7f4;--qisi-inspector-border:#e6e8e3;--
 'use strict';
 const FONTS={sans:'"Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif',serif:'"Noto Serif CJK SC", "SimSun", "Songti SC", serif',system:'system-ui, "Microsoft YaHei", sans-serif',mono:'Consolas, "Noto Sans Mono CJK SC", "Microsoft YaHei", monospace'};
 const DEFAULT={background:'#fbfcfa',pattern:'none',patternColor:'#dce4dd',lineStyle:'curve',lineDash:'solid',lineWidth:1.3,lineOpacity:.55,lineColor:'',nodeShape:'auto',horizontalGap:48,verticalGap:18};
-const SHAPES=['auto','rounded','square','pill','underline','none'];
+const SHAPES=['auto','rounded','square','pill','ellipse','diamond','hexagon','underline','none'];
 const HEX=/^#[0-9a-f]{6}$/i;
 const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 function color(value,empty=false,transparent=false){return typeof value==='string'&&(HEX.test(value)||(empty&&value==='')||(transparent&&value==='transparent'));}
@@ -493,7 +493,7 @@ function normalizeAppearance(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('外观配置必须是对象。');
  const out={...DEFAULT};
  for(const k of ['background','patternColor','lineColor'])if(own(raw,k)){if(!color(raw[k],k==='lineColor'))throw Error('外观颜色必须是 #RRGGBB。');out[k]=raw[k];}
- const enums={pattern:['none','dots','grid'],lineStyle:['curve','elbow','straight'],lineDash:['solid','dashed','dotted'],nodeShape:SHAPES};
+ const enums={pattern:['none','dots','grid'],lineStyle:['curve','elbow','straight'],lineDash:['solid','dashed','dotted','longdash','dashdot'],nodeShape:SHAPES};
  for(const [k,values]of Object.entries(enums))if(own(raw,k)){if(!values.includes(raw[k]))throw Error('不支持的外观样式：'+k);out[k]=raw[k];}
  for(const [k,min,max]of [['lineWidth',.5,5],['lineOpacity',.15,1],['horizontalGap',20,180],['verticalGap',8,100]])if(own(raw,k)){if(!Number.isFinite(raw[k])||raw[k]<min||raw[k]>max)throw Error('连线数值超过范围：'+k);out[k]=Math.round(raw[k]*100)/100;}
  return out;
@@ -514,7 +514,7 @@ function style(m,n,d,branch='#6489b9'){
  border:n.borderColor||(shape==='none'?'transparent':shape==='underline'?branch:d===0?'#a4bbd8':d===1||d>=3?'transparent':'#dce4d9'),shape,
  radius:shape==='square'?0:shape==='pill'?999:d===0?9:6};
 }
-function dash(a){const width=a.lineWidth;return a.lineDash==='dashed'?`${6*width} ${4*width}`:a.lineDash==='dotted'?`.1 ${3.3*width}`:'';}
+function dash(a){const width=a.lineWidth;return a.lineDash==='dashed'?`${6*width} ${4*width}`:a.lineDash==='dotted'?`.1 ${3.3*width}`:a.lineDash==='longdash'?`${16*width} ${7*width}`:a.lineDash==='dashdot'?`${10*width} ${4*width} ${width} ${4*width}`:'';}
 function edgePath(a,b,raw){
  const v=normalizeAppearance(raw),right=b.side!=='left',x1=right?a.x+a.w:a.x,y1=a.y+(a.shape==='underline'?a.h:a.h/2),x2=right?b.x:b.x+b.w,y2=b.y+(b.shape==='underline'?b.h:b.h/2),mid=(x1+x2)/2;
  if(v.lineStyle==='straight'||Math.abs(y1-y2)<.01)return `M${x1},${y1} L${x2},${y2}`;
@@ -578,17 +578,35 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),finite=n=>typeof n==='number'&&Nu
 function object(x){return x&&typeof x==='object'&&!Array.isArray(x);}
 function point(x){if(!object(x)||!finite(x.x)||!finite(x.y)||Math.abs(x.x)>4000||Math.abs(x.y)>4000)throw Error('关系线控制点超出范围。');return {x:x.x,y:x.y};}
 function anchor(a){if(!object(a))throw Error('关系线端点格式无效。');if(a.mode==='free')return {mode:'free',...point(a)};if(!['top','right','bottom','left'].includes(a.side)||!finite(a.t)||a.t<0||a.t>1)throw Error('关系线锚点格式无效。');return {side:a.side,t:a.t};}
-function style(raw={}){if(!object(raw))throw Error('关系线样式格式无效。');const s={...DEFAULT};
- for(const [k,values]of Object.entries({kind:['curve','straight','elbow'],dash:['solid','dashed','dotted'],startArrow:['none','arrow','dot'],endArrow:['none','arrow','dot'],labelFontFamily:['auto','sans','serif','system','mono']}))if(raw[k]!==undefined){if(!values.includes(raw[k]))throw Error('关系线样式值无效：'+k);s[k]=raw[k];}
+function style(raw={}){if(!object(raw))throw Error('关系线样式格式无效。');if(!global.ZCore?.__qisiEditorTools&&['labelItalic','labelUnderline'].some(k=>raw[k]!==undefined))throw Error('此导入工具不支持关系文字扩展样式，无法安全保留内容；请使用栖思页面。');const s={...DEFAULT};
+ for(const [k,values]of Object.entries({kind:['curve','straight','elbow'],dash:['solid','dashed','dotted','longdash','dashdot'],startArrow:['none','arrow','dot','triangle','diamond'],endArrow:['none','arrow','dot','triangle','diamond'],labelFontFamily:['auto','sans','serif','system','mono']}))if(raw[k]!==undefined){if(!values.includes(raw[k]))throw Error('关系线样式值无效：'+k);s[k]=raw[k];}
  if(raw.color!==undefined){if(!/^#[a-f0-9]{6}$/i.test(raw.color))throw Error('关系线颜色须为六位十六进制值。');s.color=raw.color;}if(raw.labelColor!==undefined){if(raw.labelColor!==''&&!/^#[a-f0-9]{6}$/i.test(raw.labelColor))throw Error('关系说明文字颜色须为六位十六进制值。');s.labelColor=raw.labelColor;}if(raw.labelFontWeight!==undefined){if(![400,600].includes(raw.labelFontWeight))throw Error('关系说明字重只支持常规或加粗。');s.labelFontWeight=raw.labelFontWeight;}
  for(const [k,lo,hi]of [['width',.5,8],['opacity',.15,1],['labelSize',10,48]])if(raw[k]!==undefined){if(!finite(raw[k])||raw[k]<lo||raw[k]>hi)throw Error('关系线数值超出范围：'+k);s[k]=raw[k];}return s;
 }
 function extras(r){const out={};for(const k of ['start','end'])if(r[k]!==undefined)out[k]=anchor(r[k]);for(const k of ['c1','c2'])if(r[k]!==undefined)out[k]=point(r[k]);if(r.style!==undefined)out.style=style(r.style);return out;}
 const center=b=>({x:b.x+b.w/2,y:b.y+b.h/2});
 function project(b,p){const choices=[{side:'top',t:clamp((p.x-b.x)/b.w,0,1),x:clamp(p.x,b.x,b.x+b.w),y:b.y},{side:'right',t:clamp((p.y-b.y)/b.h,0,1),x:b.x+b.w,y:clamp(p.y,b.y,b.y+b.h)},{side:'bottom',t:clamp((p.x-b.x)/b.w,0,1),x:clamp(p.x,b.x,b.x+b.w),y:b.y+b.h},{side:'left',t:clamp((p.y-b.y)/b.h,0,1),x:b.x,y:clamp(p.y,b.y,b.y+b.h)}];choices.sort((a,c)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-c.x,p.y-c.y));return {side:choices[0].side,t:choices[0].t};}
-function position(b,raw,towards){const c=center(b);let a=raw;if(!a){const dx=towards.x-c.x,dy=towards.y-c.y,k=1/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/(b.h/2),1e-9);a=project(b,{x:c.x+dx*k,y:c.y+dy*k});}
+function position(b,raw,towards){const c=center(b);let a=raw;
+ if(!a&&['ellipse','diamond','hexagon'].includes(b.shape)){
+  let dx=towards.x-c.x,dy=towards.y-c.y;if(Math.hypot(dx,dy)<1e-9)dx=1;
+  const ux=dx/(b.w/2),uy=dy/(b.h/2),den=b.shape==='ellipse'?Math.hypot(ux,uy):b.shape==='diamond'?Math.abs(ux)+Math.abs(uy):Math.max(Math.abs(uy),Math.abs(ux)+Math.abs(uy)/2),k=1/Math.max(den,1e-9),n=Math.hypot(dx,dy);
+  return {x:c.x+dx*k,y:c.y+dy*k,nx:dx/n,ny:dy/n};
+ }
+ if(!a){const dx=towards.x-c.x,dy=towards.y-c.y,k=1/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/(b.h/2),1e-9);a=project(b,{x:c.x+dx*k,y:c.y+dy*k});}
  if(a.mode==='free'){const n=Math.hypot(a.x,a.y)||1;return {x:c.x+a.x,y:c.y+a.y,nx:a.x/n,ny:a.y/n};}
- const q={top:{x:b.x+b.w*a.t,y:b.y,nx:0,ny:-1},right:{x:b.x+b.w,y:b.y+b.h*a.t,nx:1,ny:0},bottom:{x:b.x+b.w*a.t,y:b.y+b.h,nx:0,ny:1},left:{x:b.x,y:b.y+b.h*a.t,nx:-1,ny:0}};return q[a.side];
+ const q={top:{x:b.x+b.w*a.t,y:b.y,nx:0,ny:-1},right:{x:b.x+b.w,y:b.y+b.h*a.t,nx:1,ny:0},bottom:{x:b.x+b.w*a.t,y:b.y+b.h,nx:0,ny:1},left:{x:b.x,y:b.y+b.h*a.t,nx:-1,ny:0}};
+ const p=q[a.side];
+ if(['ellipse','diamond','hexagon'].includes(b.shape)){
+  const u=2*a.t-1,mag=Math.min(1,Math.abs(u));
+  if(a.side==='top'||a.side==='bottom'){
+   const k=b.shape==='ellipse'?Math.sqrt(Math.max(0,1-u*u)):b.shape==='diamond'?1-mag:Math.min(1,2*(1-mag));
+   p.y=c.y+(a.side==='top'?-1:1)*b.h/2*k;
+  }else{
+   const k=b.shape==='ellipse'?Math.sqrt(Math.max(0,1-u*u)):b.shape==='diamond'?1-mag:1-mag/2;
+   p.x=c.x+(a.side==='left'?-1:1)*b.w/2*k;
+  }
+ }
+ return p;
 }
 function curvePoint(p0,p1,p2,p3,t){const u=1-t;return {x:u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*p3.x,y:u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*p3.y};}
 function geometry(r,a,b){const s=style(r.style),p0=position(a,r.start,center(b)),p3=position(b,r.end,center(a)),distance=Math.hypot(p3.x-p0.x,p3.y-p0.y),len=clamp(distance*.35,40,240);
@@ -599,11 +617,17 @@ function geometry(r,a,b){const s=style(r.style),p0=position(a,r.start,center(b))
  return {path,x:mid.x,y:mid.y,p0,p1,p2,p3,points,style:s};
 }
 function arrow(type,p,from,s){if(type==='none')return '';if(type==='dot')return `<circle cx="${p.x}" cy="${p.y}" r="${Math.max(3,s.width*2)}" fill="${s.color}"/>`;
- let dx=p.x-from.x,dy=p.y-from.y,n=Math.hypot(dx,dy);if(n<.001){dx=1;dy=0;n=1;}const x=dx/n,y=dy/n,size=7+s.width*2;return `<path d="M${p.x-x*size-y*size*.45},${p.y-y*size+x*size*.45} L${p.x},${p.y} L${p.x-x*size+y*size*.45},${p.y-y*size-x*size*.45}" fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ let dx=p.x-from.x,dy=p.y-from.y,n=Math.hypot(dx,dy);if(n<.001){dx=1;dy=0;n=1;}const x=dx/n,y=dy/n,size=7+s.width*2;
+ if(type==='triangle'||type==='diamond'){
+  const bx=p.x-x*size,by=p.y-y*size,side=size*.45;
+  const d=type==='triangle'?`M${p.x},${p.y} L${bx-y*side},${by+x*side} L${bx+y*side},${by-x*side} Z`:`M${p.x},${p.y} L${p.x-x*size*.5-y*side},${p.y-y*size*.5+x*side} L${bx},${by} L${p.x-x*size*.5+y*side},${p.y-y*size*.5-x*side} Z`;
+  return `<path class="relation-marker-${type}" d="${d}" fill="${s.color}" stroke="${s.color}" stroke-width="${s.width}" stroke-linejoin="round"/>`;
+ }
+ return `<path d="M${p.x-x*size-y*size*.45},${p.y-y*size+x*size*.45} L${p.x},${p.y} L${p.x-x*size+y*size*.45},${p.y-y*size-x*size*.45}" fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function labelStyle(raw={}){const s=style(raw),family=s.labelFontFamily==='auto'?'system':s.labelFontFamily;return {size:s.labelSize,color:s.labelColor||s.color,family:s.labelFontFamily,stack:LABEL_FONTS[family]||LABEL_FONTS.system,weight:s.labelFontWeight};}
 function labelMarkup(r,g,{hit=false,background='#fcfdfa'}={}){if(!r.label)return '';const s=g.style,id=E(r.id),ls=labelStyle(s);return `<text class="relation-label"${hit?` data-rel-label="${id}" data-rel-id="${id}"`:''} x="${g.x}" y="${g.y-7}" text-anchor="middle" font-family="${E(ls.stack)}" font-size="${ls.size}" font-weight="${ls.weight}" style="font-size:${ls.size}px;font-weight:${ls.weight};fill:${ls.color};stroke:${background};stroke-width:5;pointer-events:${hit?'all':'none'}" paint-order="stroke" role="button" aria-label="关系说明：${E(r.label)}。双击编辑文字">${E(r.label)}</text>`;}
- function markup(r,g,{hit=false,selected=false,ghost=false,preview=false,background='#fcfdfa',hideLabel=false}={}){const s={...g.style,...(preview?{color:'#ed983f',opacity:1}:{})},dash=s.dash==='dashed'?'7 5':s.dash==='dotted'?'.1 5':'none',id=E(r.id),attr=hit?` data-relation="${id}"`:'';
+ function markup(r,g,{hit=false,selected=false,ghost=false,preview=false,background='#fcfdfa',hideLabel=false}={}){const s={...g.style,...(preview?{color:'#ed983f',opacity:1}:{})},dash=({dashed:'7 5',dotted:'.1 5',longdash:'16 7',dashdot:'10 4 1 4'})[s.dash]||'none',id=E(r.id),attr=hit?` data-relation="${id}"`:'';
  let html=`<g class="relation-drawing${ghost?' relation-ghost':''}${preview?' relation-preview-line':''}" opacity="${ghost ? .22 : s.opacity}">`;
  if(selected&&!preview)html+=`<path class="relation-selection-halo" d="${g.path}" fill="none" stroke="#7298d5" stroke-width="7" opacity=".18" vector-effect="non-scaling-stroke"/>`;
  html+=`<path class="relation-path" d="${g.path}" fill="none" style="stroke:${s.color};stroke-width:${s.width};stroke-dasharray:${dash};stroke-linecap:round;opacity:1"/>`;
@@ -664,7 +688,23 @@ function setRootPoint(m,id,point){if(!isRoot(m,id)||!validPoint(point))throw Err
 function parentOf(m,id){for(const n of Object.values(m.nodes))if(n.children.includes(id))return n;return null;}
 function descendants(m,id){const r=[];function visit(k){r.push(k);m.nodes[k].children.forEach(visit);}visit(id);return r;}
 function depthOf(m,id){let d=0,p=parentOf(m,id);while(p){d++;p=parentOf(m,p.id);}return d;}
+function unsupportedExtension(message){const error=Error(message);error.code='QISI_UNSUPPORTED_EXTENSION';throw error;}
+function assertSupportedExtensions(raw){
+ if(!raw||typeof raw!=='object')return;
+ const editorAvailable=!!global.ZCore?.__qisiEditorTools;
+ if(!editorAvailable&&['layoutMode','pathMode'].some(k=>raw.appearance?.[k]!==undefined))unsupportedExtension('此导入工具不支持扩展布局，无法安全保留内容；请使用栖思页面。');
+ for(const n of Object.values(raw.nodes||{})){
+  if(!n||typeof n!=='object')continue;
+  if(n.textRuns!==undefined&&!I.__qisiRichText)unsupportedExtension('此导入工具不支持富文本，无法安全保留内容；请使用支持富文本的栖思页面。');
+  if(!editorAvailable&&['fontItalic','fontUnderline','summaryOf','summaryOffset'].some(k=>n[k]!==undefined))unsupportedExtension('此导入工具不支持节点扩展样式，无法安全保留内容；请使用栖思页面。');
+  if(!editorAvailable&&n.fontFamily!==undefined&&n.fontFamily!=='auto'&&!Object.hasOwn(V.FONTS,n.fontFamily))unsupportedExtension('此导入工具不支持节点扩展字体，无法安全保留内容；请使用栖思页面。');
+  if(!Q.__qisiMedia&&n.table?.theme!==undefined)unsupportedExtension('此导入工具不支持表格扩展样式，无法安全保留内容；请使用栖思页面。');
+ }
+ if(!editorAvailable&&(Array.isArray(raw.relations)?raw.relations:[]).some(r=>['labelItalic','labelUnderline'].some(k=>r?.style?.[k]!==undefined)))unsupportedExtension('此导入工具不支持关系文字扩展样式，无法安全保留内容；请使用栖思页面。');
+ if(!editorAvailable&&(Array.isArray(raw.relations)?raw.relations:[]).some(r=>r?.style?.labelFontFamily!==undefined&&!['auto','sans','serif','system','mono'].includes(r.style.labelFontFamily)))unsupportedExtension('此导入工具不支持关系文字扩展字体，无法安全保留内容；请使用栖思页面。');
+}
 function validateMap(raw){
+ assertSupportedExtensions(raw);
  if(!raw||typeof raw!=='object'||!idOK(raw.id)||!idOK(raw.rootId)||!raw.nodes||typeof raw.nodes!=='object'||Array.isArray(raw.nodes))throw Error('导图结构不正确。');
  const appearance=raw.appearance===undefined?undefined:V.normalizeAppearance(raw.appearance);
  const entries=Object.entries(raw.nodes);if(!entries.length||entries.length>LIMITS.nodes)throw Error('单张导图需包含 1–'+LIMITS.nodes+' 个节点。');
@@ -703,15 +743,15 @@ function validateLibrary(raw){
  if(!raw||raw.format!=='zhijian'||raw.version!==1||!Array.isArray(raw.maps)||!raw.maps.length||raw.maps.length>LIMITS.maps)throw Error('不是受支持的枝间备份（v1）。');
  const maps=raw.maps.map(validateMap);if(new Set(maps.map(m=>m.id)).size!==maps.length)throw Error('导图 ID 重复。');if(maps.reduce((s,m)=>s+Object.keys(m.nodes).length,0)>LIMITS.totalNodes)throw Error('资料库节点总数超过限制。');
  const docs=(Array.isArray(raw.docs)?raw.docs:[]).slice(0,100).map(d=>({id:idOK(d.id)?d.id:uid('doc'),title:String(d.title||'参考资料').slice(0,320),note:String(d.note||'').slice(0,LIMITS.note)}));
- const snapshots=[];for(const s of (Array.isArray(raw.snapshots)?raw.snapshots:[]).slice(-8)){try{snapshots.push({id:idOK(s.id)?s.id:uid('snap'),time:String(s.time||''),reason:String(s.reason||''),map:validateMap(s.map)});}catch{}}
+ const snapshots=[];for(const s of (Array.isArray(raw.snapshots)?raw.snapshots:[]).slice(-8)){try{snapshots.push({id:idOK(s.id)?s.id:uid('snap'),time:String(s.time||''),reason:String(s.reason||''),map:validateMap(s.map)});}catch(e){if(e?.code==='QISI_UNSUPPORTED_EXTENSION')throw e;}}
  if(raw.templates!==undefined&&(!Array.isArray(raw.templates)||raw.templates.length>30))throw Error('自定义模板最多 30 个。');
  const templates=(raw.templates||[]).map(validateTemplate);
  if(new Set(templates.map(t=>t.id)).size!==templates.length)throw Error('模板 ID 重复。');
  if(templates.reduce((s,t)=>s+Object.keys(t.map.nodes).length,0)>10000)throw Error('模板总节点数超过 10000。');
- if(raw.minEditor!==undefined){const v=String(raw.minEditor).match(/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/);if(!v)throw Error('最低编辑器版本格式无效。');const parts=v.slice(1).map(Number),supported=[0,16,0],at=parts.findIndex((n,i)=>n!==supported[i]);if(at>=0&&parts[at]>supported[at])throw Error('需要更新版本的枝间编辑器。');}
+ if(raw.minEditor!==undefined){const v=String(raw.minEditor).match(/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/);if(!v)throw Error('最低编辑器版本格式无效。');const parts=v.slice(1).map(Number),supported=[0,17,0],at=parts.findIndex((n,i)=>n!==supported[i]);if(at>=0&&parts[at]>supported[at])throw Error('需要更新版本的枝间编辑器。');}
  return {format:'zhijian',version:1,minEditor:requiredEditor({maps,templates,snapshots}),libraryId:idOK(raw.libraryId)?raw.libraryId:uid('lib'),activeId:maps.some(m=>m.id===raw.activeId)?raw.activeId:maps[0].id,maps,docs,snapshots,templates,revision:String(raw.revision||''),writer:String(raw.writer||''),updatedAt:String(raw.updatedAt||'')};
 }
-function requiredEditor(lib){let need10=false,need11=false,need14=false,need16=false;for(const m of Q.mapList(lib)){for(const r of m.relations||[]){const s=r.style||{};if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))need14=true;}for(const n of Object.values(m.nodes||{})){if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;if(n.textRuns?.length)need16=true;}}return need16?'0.16.0':need14?'0.14.0':need11?'0.11.0':need10?'0.10.0':'0.8.0';}
+function requiredEditor(lib){let need10=false,need11=false,need14=false,need16=false,need17=false;const shapes=['ellipse','diamond','hexagon'];for(const m of Q.mapList(lib)){if(shapes.includes(m.appearance?.nodeShape)||['longdash','dashdot'].includes(m.appearance?.lineDash))need17=true;if(m.appearance?.layoutMode!==undefined||m.appearance?.pathMode!==undefined)need16=true;for(const r of m.relations||[]){const s=r.style||{};if(['longdash','dashdot'].includes(s.dash)||['triangle','diamond'].includes(s.startArrow)||['triangle','diamond'].includes(s.endArrow))need17=true;if(s.labelItalic||s.labelUnderline||!['system','auto','sans','serif','mono',undefined].includes(s.labelFontFamily))need16=true;if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))need14=true;}for(const n of Object.values(m.nodes||{})){if(shapes.includes(n.shape))need17=true;if(n.fontItalic||n.fontUnderline||n.summaryOf||n.summaryOffset||n.table?.theme!==undefined||!['auto','sans','serif','system','mono',undefined].includes(n.fontFamily))need16=true;if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;if(n.textRuns?.length)need16=true;}}return need17?'0.17.0':need16?'0.16.0':need14?'0.14.0':need11?'0.11.0':need10?'0.10.0':'0.8.0';}
 function serializeLibrary(lib,space=0){const packed=Q.pack({...lib,minEditor:requiredEditor(lib)}),text=JSON.stringify(packed,null,space);if(new TextEncoder().encode(text).byteLength>LIMITS.file)throw Error('备份超过 24 MB，请拆分资料库。');return text;}
 function addNode(m,parent,title='新节点',index){if(Object.keys(m.nodes).length>=LIMITS.nodes)throw Error('节点数量已达上限。');if(!m.nodes[parent])throw Error('父节点不存在。');if(depthOf(m,parent)>=LIMITS.depth)throw Error('层级已达上限。');const n=node(title);m.nodes[n.id]=n;const p=m.nodes[parent];p.collapsed=false;p.children.splice(index==null?p.children.length:index,0,n.id);return n.id;}
 function removeNode(m,id){if(!m.nodes[id])throw Error('节点不存在。');const p=parentOf(m,id);ensureRoots(m);if(!p&&m.roots.length===1)throw Error('不能删除最后一个主题。');const all=new Set(descendants(m,id));if(p)p.children=p.children.filter(k=>k!==id);else{m.roots=m.roots.filter(k=>k!==id);delete m.rootPositions[id];if(m.rootId===id)m.rootId=m.roots[0];}for(const k of all)delete m.nodes[k];m.relations=m.relations.filter(r=>!all.has(r.from)&&!all.has(r.to));m.title=label(m.nodes[m.rootId],'未命名导图');return p?.id||m.rootId;}
@@ -772,11 +812,11 @@ function layoutTree(m,{focusId=null,measure=(s,size)=>[...s].reduce((w,c)=>w+(/[
  const appearance=V.normalizeAppearance(m.appearance),vg=appearance.verticalGap,hg=appearance.horizontalGap,rootId=focusId&&m.nodes[focusId]?focusId:m.rootId,boxes={},placed=[],edges=[],colors=['#6489b9','#648f81','#a59065','#9885a3','#7098a4'];
  function box(id,d){if(boxes[id])return boxes[id];const n=m.nodes[id],visual=V.style(m,n,d),size=visual.size,max=Math.max(d===0?250:d===1?182:d===2?256:248,size*7+30),min=d===0?188:d===1?134:d===2?180:100;
  const mediaWidth=Math.max(0,...(n.images||[]).map(i=>Math.min(i.width,600*i.naturalWidth/i.naturalHeight)+28),...(n.inlineImages||[]).map(i=>Math.min(i.width,600*i.naturalWidth/i.naturalHeight)+30),n.table?Math.max(n.table.width,Q.parseTable(n.table.markdown).head.length*62)+28:0),contentMax=Math.max(n.nodeWidth||max,mediaWidth);
- const lines=wrap(n.title,(n.nodeWidth||contentMax)-30,s=>measure(s,size,d,visual.stack,visual.weight));const inlineTitle=(n.inlineImages?.length||n.textRuns?.length)?I.layout(n,{maxWidth:contentMax-30,minWidth:n.nodeWidth||min,minHeight:d===0?70:d===1?42:40,size,stack:visual.stack,weight:visual.weight,text:visual.text,italic:!!n.fontItalic,underline:!!n.fontUnderline,measure:(s,sz,stack,weight)=>measure(s,sz==null?size:sz,d,stack==null?visual.stack:stack,weight==null?visual.weight:weight)}):null;const titleWidth=inlineTitle?.w||(n.nodeWidth||Math.min(contentMax,Math.max(min,...lines.map(s=>measure(s,size,d,visual.stack,visual.weight)+30)))),titleHeight=inlineTitle?.h||Math.max(d===0?70:d===1?42:40,lines.length*(size+6)+Math.max(18,Math.ceil(size*.75)));const content=(n.images?.length||n.table)?Q.layout(n,{titleWidth,titleHeight,measure:(text,s,weight)=>measure(text,s,d,V.FONTS.sans,weight)}):null,baseW=content?.w||titleWidth,baseH=content?.h||titleHeight;
+ const __shapeWidth=globalThis.ZContainerFit?.contentWidthForShape(visual.shape,n.nodeWidth)||n.nodeWidth;const lines=wrap(n.title,(__shapeWidth||contentMax)-30,s=>measure(s,size,d,visual.stack,visual.weight));const inlineTitle=(n.inlineImages?.length||n.textRuns?.length)?I.layout(n,{maxWidth:contentMax-30,minWidth:__shapeWidth||min,minHeight:d===0?70:d===1?42:40,size,stack:visual.stack,weight:visual.weight,text:visual.text,italic:!!n.fontItalic,underline:!!n.fontUnderline,measure:(s,sz,stack,weight)=>measure(s,sz==null?size:sz,d,stack==null?visual.stack:stack,weight==null?visual.weight:weight)}):null;const titleWidth=inlineTitle?.w||(__shapeWidth||Math.min(contentMax,Math.max(min,...lines.map(s=>measure(s,size,d,visual.stack,visual.weight)+30)))),titleHeight=inlineTitle?.h||Math.max(d===0?70:d===1?42:40,lines.length*(size+6)+Math.max(18,Math.ceil(size*.75)));const content=(n.images?.length||n.table)?Q.layout(n,{titleWidth,titleHeight,measure:(text,s,weight)=>measure(text,s,d,V.FONTS.sans,weight)}):null,baseW=content?.w||titleWidth,baseH=content?.h||titleHeight;
  let w=baseW,h=baseH,boxDx=0,boxDy=0,boxRadius;
  const __CF=globalThis.ZContainerFit;
  if(__CF){const __bands=__cfBands({lines,lineH:size+6,titleHeight,widthOf:s=>measure(s,size,d,visual.stack,visual.weight),inlineTitle,content});
- const __fit=__CF.fitBox({shape:visual.shape,baseRadius:visual.radius,nodeWidth:n.nodeWidth?baseW:undefined,w:baseW,h:baseH,stackH:content?content.h:titleHeight,bands:__bands,padH:content?0:__CF.EDGE_CLEARANCE,policy:content?"shape":"box"});
+ const __fit=__CF.fitBox({shape:visual.shape,baseRadius:visual.radius,nodeWidth:n.nodeWidth||undefined,w:baseW,h:baseH,stackH:content?content.h:titleHeight,bands:__bands,padH:content?0:__CF.EDGE_CLEARANCE,policy:content?"shape":"box"});
  if(__fit){w=__fit.w;h=__fit.h;boxDx=__fit.dx;boxDy=__fit.dy;boxRadius=__fit.radius;}}
  if(boxRadius===undefined&&__CF)boxRadius=__CF.drawnRadius(visual.shape,visual.radius,w,h);const children=(!expandAll&&n.collapsed&&id!==rootId)?[]:n.children;const sizes=children.map(k=>box(k,d+1).span);const gap=d===0?vg+16:vg;const span=Math.max(h,sizes.reduce((a,b)=>a+b,0)+Math.max(0,sizes.length-1)*gap);return boxes[id]={id,w,h,size,lines,span,children,d,gap,shape:visual.shape,radius:boxRadius,fitDx:boxDx,fitDy:boxDy,contentBaseWidth:baseW,contentBaseHeight:baseH,...(inlineTitle?{inlineTitle}:{}),...(content?{content}: {})};}
  const rb=box(rootId,0);rb.x=-rb.w/2;rb.y=-rb.h/2;rb.side='right';rb.color=m.nodes[rootId].color||'#6489b9';placed.push(rb);
@@ -849,8 +889,17 @@ function nodeMarkup(m,b,{selected=false,match=false,controls=true}={}){
  const n=m.nodes[b.id],I=typeof module!=='undefined'&&module.exports?require('./inline-core.js'):global.ZInline,s=V.style(m,n,b.d,b.color),radius=(b.radius!==undefined?b.radius:Math.min(s.radius,b.h/2)),fill=match?'#fffae9':V.svgColor(s.fill),border=V.svgColor(s.border),frame=(s.shape==='none'||s.shape==='underline')?'none':border;
  const level=b.d>3?'deep':b.d,lh=b.size+6,total=b.lines.length*lh;
  let html=`<g data-id="${E(b.id)}" class="map-node level-${level}${selected?' selected':''}${match?' match':''}" transform="translate(${b.x},${b.y})" role="button" aria-label="${E(C.label(n))}" aria-expanded="${n.children.length?!n.collapsed:false}"><title>${E(C.label(n))}</title><rect class="node-box" width="${b.w}" height="${b.h}" rx="${radius}" ry="${radius}" style="fill:${fill};stroke:${frame};stroke-width:${b.d===0?1.4:1}"/>`;
+ if(['ellipse','diamond','hexagon'].includes(s.shape)){
+  const paint=`style="fill:${fill};stroke:${frame};stroke-width:${b.d===0?1.4:1}"`;
+  const frameShape=s.shape==='ellipse'?`<ellipse class="node-box" cx="${b.w/2}" cy="${b.h/2}" rx="${b.w/2}" ry="${b.h/2}" ${paint}/>`:s.shape==='diamond'?`<polygon class="node-box" points="${b.w/2},0 ${b.w},${b.h/2} ${b.w/2},${b.h} 0,${b.h/2}" ${paint}/>`:`<polygon class="node-box" points="${b.w/4},0 ${b.w*3/4},0 ${b.w},${b.h/2} ${b.w*3/4},${b.h} ${b.w/4},${b.h} 0,${b.h/2}" ${paint}/>`;
+  html=html.replace(/<rect class="node-box"[^>]*\/>/,()=>frameShape);
+ }
  if(s.shape==='underline')html+=`<path class="node-underline" d="M0,${b.h} H${b.w}" style="fill:none;stroke:${border};stroke-width:1.3;pointer-events:none"/>`;
- html+=`<rect class="selection-halo" x="-3" y="-3" width="${b.w+6}" height="${b.h+6}" rx="${radius+2}" fill="none" stroke="#7298d5" stroke-width="2" pointer-events="none"/>`;
+ const haloPaint='fill="none" stroke="#7298d5" stroke-width="2" pointer-events="none"';
+ if(s.shape==='ellipse')html+=`<ellipse class="selection-halo" cx="${b.w/2}" cy="${b.h/2}" rx="${b.w/2}" ry="${b.h/2}" ${haloPaint}/>`;
+ else if(s.shape==='diamond')html+=`<polygon class="selection-halo" points="${b.w/2},0 ${b.w},${b.h/2} ${b.w/2},${b.h} 0,${b.h/2}" ${haloPaint}/>`;
+ else if(s.shape==='hexagon')html+=`<polygon class="selection-halo" points="${b.w/4},0 ${b.w*3/4},0 ${b.w},${b.h/2} ${b.w*3/4},${b.h} ${b.w/4},${b.h} 0,${b.h/2}" ${haloPaint}/>`;
+ else html+=`<rect class="selection-halo" x="0" y="0" width="${b.w}" height="${b.h}" rx="${radius}" ry="${radius}" ${haloPaint}/>`;
  const __fx=b.fitDx||0,__fy=b.fitDy||0;
  if(b.inlineTitle){const title=I.markup(b.inlineTitle,s,b.w);html+=__fy?'<g transform="translate(0,'+__fy+')">'+title+'</g>':title;}
  else{html+=__cfTitle(s,lh,total,b.content?__fy:0);}
@@ -899,9 +948,10 @@ function fromSpec(raw){
   const obj=typeof value==='string'?{title:value}:value;
   if(!obj||typeof obj!=='object'||Array.isArray(obj)||seen.has(obj))throw Error('树形内容无效或含循环。');seen.add(obj);
   if(typeof obj.title!=='string'||obj.title.length>C.LIMITS.title)throw Error('每个节点都需要合法的 title。');
+  if(obj.textRuns!==undefined&&!global.ZInline?.__qisiRichText)throw Error('此导入工具不支持富文本，无法安全保留内容；请使用支持富文本的栖思页面。');if(!global.ZCore?.__qisiEditorTools&&['fontItalic','fontUnderline','summaryOf','summaryOffset'].some(k=>obj[k]!==undefined))throw Error('此导入工具不支持节点扩展样式，无法安全保留内容；请使用栖思页面。');
   if(obj.children!==undefined&&!Array.isArray(obj.children))throw Error('children 必须是数组。');
   const id=parent?C.addNode(m,parent,obj.title):m.rootId,n=m.nodes[id];n.title=obj.title;
-  for(const k of ['note','color','fontSize','side','mark','fontFamily','fontWeight','textColor','fillColor','borderColor','shape','nodeWidth','images','inlineImages','table','textRuns'])if(obj[k]!==undefined)n[k]=obj[k];
+  for(const k of ['note','color','fontSize','side','mark','fontFamily','fontWeight','textColor','fillColor','borderColor','shape','nodeWidth','images','inlineImages','table','fontItalic','fontUnderline','summaryOf','summaryOffset','textRuns'])if(obj[k]!==undefined)n[k]=obj[k];
   if(obj.ref!==undefined){if(typeof obj.ref!=='string'||!obj.ref||refs.has(obj.ref))throw Error('ref 必须是唯一的非空字符串。');refs.set(obj.ref,id);}
   for(const ch of obj.children||[])walk(ch,id,depth+1);
   n.collapsed=depth>=2&&n.children.length>0;return id;
@@ -922,8 +972,8 @@ function instantiate(template,title){
  return C.validateMap(m);
 }
 function saveTemplate(map,name,description='来自我的导图'){return C.validateTemplate({id:C.uid('tpl'),name,description,createdAt:new Date().toISOString(),map:C.clone(map)});}
-function templateText(t){const template=C.validateTemplate(t),minEditor=C.requiredEditor({templates:[template]}),version=minEditor==='0.16.0'?6:minEditor==='0.11.0'?5:minEditor==='0.10.0'?4:3;return JSON.stringify({format:'zhijian-template',version,minEditor,template},null,2);}
-function parseTemplate(text){const raw=JSON.parse(text);if(raw.format!=='zhijian-template'||![1,2,3,4,5,6].includes(raw.version))throw Error('不是受支持的枝间模板。');if((raw.version===2&&raw.minEditor!=='0.7.0')||(raw.version===3&&raw.minEditor!=='0.8.0')||(raw.version===4&&raw.minEditor!=='0.10.0')||(raw.version===5&&raw.minEditor!=='0.11.0')||(raw.version===6&&raw.minEditor!=='0.16.0'))throw Error('需要对应版本的枝间编辑器来读取此模板。');return C.validateTemplate(raw.template);}
+function templateText(t){const template=C.validateTemplate(t),required=C.requiredEditor({templates:[template]}),minEditor=required==='0.14.0'?'0.16.0':required,version=minEditor==='0.17.0'?7:minEditor==='0.16.0'?6:minEditor==='0.11.0'?5:minEditor==='0.10.0'?4:3;return JSON.stringify({format:'zhijian-template',version,minEditor,template},null,2);}
+function parseTemplate(text){const raw=JSON.parse(text);if(raw.format!=='zhijian-template'||![1,2,3,4,5,6,7].includes(raw.version))throw Error('不是受支持的枝间模板。');if((raw.version===2&&raw.minEditor!=='0.7.0')||(raw.version===3&&raw.minEditor!=='0.8.0')||(raw.version===4&&raw.minEditor!=='0.10.0')||(raw.version===5&&raw.minEditor!=='0.11.0')||(raw.version===6&&raw.minEditor!=='0.16.0')||(raw.version===7&&raw.minEditor!=='0.17.0'))throw Error('需要对应版本的枝间编辑器来读取此模板。');return C.validateTemplate(raw.template);}
 function outline(text){
  if(typeof text!=='string'||!text.trim())throw Error('请输入要添加的大纲。');if(text.length>100000)throw Error('本次大纲过长，请拆分。');
  const root={title:'批量输入',children:[]},stack=[{indent:-1,node:root}];let prior=-1,count=0;
@@ -1034,8 +1084,8 @@ function create(api){
  const range=(field,label,min,max,step)=>`<label class="appearance-range"><span>${label}<output data-output="${field}"></output></span><input type="range" min="${min}" max="${max}" step="${step}" data-appearance="${field}" aria-label="${label}"></label>`;
  function markup(){
   if(tab==='relation-label')return `<details open><summary>关系说明文字</summary><div class="appearance-row"><label>字号</label><div class="font-stepper"><button data-rel-label-font-step="-1" aria-label="减小关系说明字号">A−</button><input type="number" min="10" max="48" step="1" data-appearance="relationLabel:labelSize" aria-label="关系说明字号"><span>px</span><button data-rel-label-font-step="1" aria-label="增大关系说明字号">A＋</button></div></div><div class="appearance-row"><label>字体</label>${select('relationLabel:labelFontFamily',[['system','系统无衬线'],['sans','清晰无衬线'],['serif','宋体／衬线'],['mono','等宽字体']])}</div><div class="appearance-row"><label>字重</label>${select('relationLabel:labelFontWeight',[['400','常规'],['600','加粗']])}</div>${color('relationLabel:labelColor','文字颜色',true)}<button class="appearance-reset" data-reset-relation-label>恢复文字默认</button></details><p class="appearance-caption">这里只调整关系说明文字。关系线的位置、颜色、线型和箭头需要明确点击线条后再调整。</p>`;
-  if(tab==='diagram')return `<details open><summary>布局与间距</summary><div class="appearance-row"><label>布局方向</label><select id="dock-layout"><option value="both">双侧</option><option value="right">向右</option><option value="left">向左</option></select></div><div class="appearance-row"><label>主题水平间距</label><input data-appearance="map:horizontalGap" type="number" min="20" max="180"></div><div class="appearance-row"><label>分支垂直间距</label><input data-appearance="map:verticalGap" type="number" min="8" max="100"></div><button class="appearance-reset" data-action="arrange-roots">整理独立主题位置</button></details><p class="appearance-caption">只改变当前导图，不影响其他主题。</p><details open><summary>背景</summary>${color('map:background','背景颜色')}<div class="appearance-row"><label>辅助底纹</label>${select('map:pattern',[['none','无底纹'],['dots','点阵'],['grid','网格']])}</div>${color('map:patternColor','底纹颜色')}</details><details open><summary>连线与节点</summary><div class="appearance-row"><label>路径</label>${select('map:lineStyle',[['curve','平滑曲线'],['elbow','圆角折线'],['straight','直线']])}</div><div class="appearance-row"><label>线型</label>${select('map:lineDash',[['solid','实线'],['dashed','虚线'],['dotted','点线']])}</div>${range('map:lineWidth','线条粗细',.5,5,.1)}${range('map:lineOpacity','线条可见度',.15,1,.05)}<label class="appearance-check"><input type="checkbox" id="line-auto" data-appearance="line-auto">跟随各分支的颜色</label>${color('map:lineColor','统一连线颜色')}<div class="appearance-row"><label>全图节点形状</label>${select('map:nodeShape',[['auto','按层级默认'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['underline','下划线'],['none','仅文字']])}</div><p class="appearance-caption">节点单独设置的形状优先。字体与字色在“节点与文字”中调整。</p><button class="appearance-reset" data-reset-diagram>恢复画布与连线默认</button></details>`;
-  return `<label class="appearance-scope"><span>应用范围</span><select id="appearance-scope" aria-label="样式应用范围"><option value="node">所选节点</option><option value="branch">整条分支（包括隐藏子节点）</option><option value="map">当前导图全部节点</option></select></label><p class="appearance-caption" id="appearance-scope-count"></p><div class="appearance-row"><label>标记</label><select id="dock-node-mark" aria-label="节点标记"><option value="">无</option><option value="todo">待办</option><option value="done">完成</option><option value="star">重点</option></select></div><details open><summary>文字</summary><div class="appearance-row"><label>字号</label><div class="font-stepper"><button data-font-step="-1" aria-label="减小字号">A−</button><input type="number" min="10" max="48" step="1" data-appearance="node:fontSize" aria-label="外观节点字号"><span>px</span><button data-font-step="1" aria-label="增大字号">A＋</button></div></div><div class="appearance-row"><label>字体</label>${select('node:fontFamily',[['auto','默认（标题衬线）'],['sans','清晰无衬线'],['serif','宋体／衬线'],['system','系统字体'],['mono','等宽字体']])}</div><div class="appearance-row"><label>字重</label>${select('node:fontWeight',[['400','常规'],['600','加粗']])}</div>${color('node:textColor','文字颜色',true)}</details><details open><summary>节点样式</summary><div class="appearance-row"><label>形状</label>${select('node:shape',[['auto','跟随整张图'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['underline','下划线'],['none','仅文字']])}</div>${color('node:fillColor','填充颜色',true)}<label class="appearance-check"><input type="checkbox" data-appearance="transparent-fill">透明填充</label>${color('node:borderColor','边框颜色',true)}${color('node:color','分支颜色',true)}<button class="appearance-reset" data-reset-nodes>恢复此范围的节点样式</button></details>`;
+  if(tab==='diagram')return `<details open><summary>布局与间距</summary><div class="appearance-row"><label>布局方向</label><select id="dock-layout"><option value="both">双侧</option><option value="right">向右</option><option value="left">向左</option></select></div><div class="appearance-row"><label>主题水平间距</label><input data-appearance="map:horizontalGap" type="number" min="20" max="180"></div><div class="appearance-row"><label>分支垂直间距</label><input data-appearance="map:verticalGap" type="number" min="8" max="100"></div><button class="appearance-reset" data-action="arrange-roots">整理独立主题位置</button></details><p class="appearance-caption">只改变当前导图，不影响其他主题。</p><details open><summary>背景</summary>${color('map:background','背景颜色')}<div class="appearance-row"><label>辅助底纹</label>${select('map:pattern',[['none','无底纹'],['dots','点阵'],['grid','网格']])}</div>${color('map:patternColor','底纹颜色')}</details><details open><summary>连线与节点</summary><div class="appearance-row"><label>路径</label>${select('map:lineStyle',[['curve','平滑曲线'],['elbow','圆角折线'],['straight','直线']])}</div><div class="appearance-row"><label>线型</label>${select('map:lineDash',[['solid','实线'],['dashed','虚线'],['dotted','点线'],['longdash','长虚线'],['dashdot','点划线']])}</div>${range('map:lineWidth','线条粗细',.5,5,.1)}${range('map:lineOpacity','线条可见度',.15,1,.05)}<label class="appearance-check"><input type="checkbox" id="line-auto" data-appearance="line-auto">跟随各分支的颜色</label>${color('map:lineColor','统一连线颜色')}<div class="appearance-row"><label>全图节点形状</label>${select('map:nodeShape',[['auto','按层级默认'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['ellipse','椭圆'],['diamond','菱形'],['hexagon','六边形'],['underline','下划线'],['none','仅文字']])}</div><p class="appearance-caption">节点单独设置的形状优先。字体与字色在“节点与文字”中调整。</p><button class="appearance-reset" data-reset-diagram>恢复画布与连线默认</button></details>`;
+  return `<label class="appearance-scope"><span>应用范围</span><select id="appearance-scope" aria-label="样式应用范围"><option value="node">所选节点</option><option value="branch">整条分支（包括隐藏子节点）</option><option value="map">当前导图全部节点</option></select></label><p class="appearance-caption" id="appearance-scope-count"></p><div class="appearance-row"><label>标记</label><select id="dock-node-mark" aria-label="节点标记"><option value="">无</option><option value="todo">待办</option><option value="done">完成</option><option value="star">重点</option></select></div><details open><summary>文字</summary><div class="appearance-row"><label>字号</label><div class="font-stepper"><button data-font-step="-1" aria-label="减小字号">A−</button><input type="number" min="10" max="48" step="1" data-appearance="node:fontSize" aria-label="外观节点字号"><span>px</span><button data-font-step="1" aria-label="增大字号">A＋</button></div></div><div class="appearance-row"><label>字体</label>${select('node:fontFamily',[['auto','默认（标题衬线）'],['sans','清晰无衬线'],['serif','宋体／衬线'],['system','系统字体'],['mono','等宽字体']])}</div><div class="appearance-row"><label>字重</label>${select('node:fontWeight',[['400','常规'],['600','加粗']])}</div>${color('node:textColor','文字颜色',true)}</details><details open><summary>节点样式</summary><div class="appearance-row"><label>形状</label>${select('node:shape',[['auto','跟随整张图'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['ellipse','椭圆'],['diamond','菱形'],['hexagon','六边形'],['underline','下划线'],['none','仅文字']])}</div>${color('node:fillColor','填充颜色',true)}<label class="appearance-check"><input type="checkbox" data-appearance="transparent-fill">透明填充</label>${color('node:borderColor','边框颜色',true)}${color('node:color','分支颜色',true)}<button class="appearance-reset" data-reset-nodes>恢复此范围的节点样式</button></details>`;
  }
  function refresh(force=false){if(panel.hidden)return;const m=map(),relation=state.relationId&&m.relations.find(r=>r.id===state.relationId),tabs=$('appearance-diagram-tab').parentElement,foot=panel.querySelector('.appearance-foot');
   if(tab==='relation-label'){if(!relation)return;const key=[m.id,relation.id,tab].join('|');if(force||key!==signature){signature=key;body.innerHTML=markup();}tabs.hidden=true;if(foot)foot.textContent='关系说明文字 · 实时应用 · 支持撤销 · 随导图保存';$('appearance-diagram-tab').classList.remove('active');$('appearance-node-tab').classList.remove('active');const s=R.style(relation.style),ls=R.labelStyle(s);for(const el of body.querySelectorAll('[data-appearance]')){const k=el.dataset.appearance.split(':')[1],value=k==='labelSize'?s.labelSize:k==='labelFontFamily'?s.labelFontFamily:k==='labelFontWeight'?s.labelFontWeight:k==='labelColor'?ls.color:'';if(el!==document.activeElement||force)el.value=String(value);}return;}
@@ -1304,7 +1354,7 @@ function create(api){
  function modify(fn,label='修改关系线'){const r=relation();if(!r)return false;const id=r.id;return commit(m=>{const item=m.relations.find(x=>x.id===id);if(item)fn(item);},label);}
  function field(name,label,values,value){return `<label class="relation-field"><span>${label}</span><select data-rel-prop="${name}">${values.map(([v,l])=>`<option value="${v}" ${String(value)===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>`;}
  function refreshPanel(force=false){const r=relation();if(panel.hidden||!r)return;const signature=JSON.stringify(r);if(!force&&(lastPanel===signature||panel.contains(document.activeElement)))return;lastPanel=signature;const s=R.style(r.style),g=geometry(r);
- $('relation-content').innerHTML=`<p class="relation-caption">${C.esc(map().nodes[r.from].title)} → ${C.esc(map().nodes[r.to].title)}</p>${field('kind','路径',[['curve','自由曲线'],['elbow','折线'],['straight','直线']],s.kind)}${field('dash','线型',[['solid','实线'],['dashed','虚线'],['dotted','点线']],s.dash)}<div class="relation-pair"><label class="relation-field"><span>颜色</span><input data-rel-prop="color" type="color" value="${s.color}"></label><label class="relation-field"><span>线宽</span><input data-rel-prop="width" type="number" min="0.5" max="8" step="0.5" value="${s.width}"></label></div>${field('startArrow','起点',[['none','无箭头'],['arrow','箭头'],['dot','圆点']],s.startArrow)}${field('endArrow','终点',[['none','无箭头'],['arrow','箭头'],['dot','圆点']],s.endArrow)}<label class="relation-field"><span>不透明度</span><input data-rel-prop="opacity" type="range" min="0.15" max="1" step="0.05" value="${s.opacity}"></label><details><summary>精确调整角度</summary><p class="relation-caption">方向以向右为 0°，向下为 90°。修改角度时保留控制柄长度。</p>${['c1','c2'].map((k,i)=>{const p=i?g.p3:g.p0,q=i?g.p2:g.p1;return `<label class="relation-field"><span>${i?'终点':'起点'}控制柄角度</span><input data-rel-angle="${k}" type="number" min="-180" max="180" step="1" value="${Math.round(Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI)}"></label>`;}).join('')}</details><div class="relation-reset"><button data-rel-action="reverse">交换起终点</button><button data-rel-action="reset">恢复自动走线</button></div><p class="relation-caption">圆点调端点，方点调角度。拖到其他节点可改接；Alt 拖到空白可自由定位。全部修改可撤销。</p>`;
+ $('relation-content').innerHTML=`<p class="relation-caption">${C.esc(map().nodes[r.from].title)} → ${C.esc(map().nodes[r.to].title)}</p>${field('kind','路径',[['curve','自由曲线'],['elbow','折线'],['straight','直线']],s.kind)}${field('dash','线型',[['solid','实线'],['dashed','虚线'],['dotted','点线'],['longdash','长虚线'],['dashdot','点划线']],s.dash)}<div class="relation-pair"><label class="relation-field"><span>颜色</span><input data-rel-prop="color" type="color" value="${s.color}"></label><label class="relation-field"><span>线宽</span><input data-rel-prop="width" type="number" min="0.5" max="8" step="0.5" value="${s.width}"></label></div>${field('startArrow','起点',[['none','无箭头'],['arrow','箭头'],['dot','圆点'],['triangle','实心箭头'],['diamond','菱形端点']],s.startArrow)}${field('endArrow','终点',[['none','无箭头'],['arrow','箭头'],['dot','圆点'],['triangle','实心箭头'],['diamond','菱形端点']],s.endArrow)}<label class="relation-field"><span>不透明度</span><input data-rel-prop="opacity" type="range" min="0.15" max="1" step="0.05" value="${s.opacity}"></label><details><summary>精确调整角度</summary><p class="relation-caption">方向以向右为 0°，向下为 90°。修改角度时保留控制柄长度。</p>${['c1','c2'].map((k,i)=>{const p=i?g.p3:g.p0,q=i?g.p2:g.p1;return `<label class="relation-field"><span>${i?'终点':'起点'}控制柄角度</span><input data-rel-angle="${k}" type="number" min="-180" max="180" step="1" value="${Math.round(Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI)}"></label>`;}).join('')}</details><div class="relation-reset"><button data-rel-action="reverse">交换起终点</button><button data-rel-action="reset">恢复自动走线</button></div><p class="relation-caption">圆点调端点，方点调角度。拖到其他节点可改接；Alt 拖到空白可自由定位。全部修改可撤销。</p>`;
  }
  function openPanel(){if(!relation())return;focusMode='geometry';state.relationFocus='geometry';api.closeDetail();api.closeAppearance();panel.hidden=false;refreshPanel(true);api.panelChanged?.(true);}
   panel.addEventListener('change',e=>{const k=e.target.dataset.relProp,angle=e.target.dataset.relAngle;if(k==='label')return;if(!k&&!angle)return;
@@ -1519,7 +1569,7 @@ function create(api){
   html+='<label class="batch-field"><span>字号</span><input data-batch-field="fontSize" type="number" min="10" max="48" placeholder="'+(font.mixed?'混合':'')+'" value="'+(font.mixed?'':E(font.value))+'"></label>';
   html+=batchSelect('fontFamily','字体',[['auto','默认'],['sans','无衬线'],['serif','衬线'],['system','系统'],['mono','等宽']],val('fontFamily'));
   html+=batchSelect('fontWeight','字重',[['400','常规'],['600','加粗']],val('fontWeight'));
-  html+=batchSelect('shape','形状',[['auto','跟随全图'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['underline','下划线'],['none','仅文字']],val('shape'));
+  html+=batchSelect('shape','形状',[['auto','跟随全图'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['ellipse','椭圆'],['diamond','菱形'],['hexagon','六边形'],['underline','下划线'],['none','仅文字']],val('shape'));
   html+=batchSelect('mark','标记',[['','无'],['todo','待办'],['done','完成'],['star','重点']],val('mark'));
   for(const k of ['textColor','fillColor','borderColor','color']){const v=val(k);html+='<label class="batch-field"><span>'+labels[k]+(v.mixed?' <small class="batch-mixed">混合</small>':'')+'</span><input data-batch-field="'+k+'" type="text" maxlength="11" placeholder="'+(k==='fillColor'?'#RRGGBB / transparent':'#RRGGBB')+'" value="'+(v.mixed?'':E(v.value))+'"></label>';}
   html+='</div><div class="batch-actions"><button data-batch-reset>恢复所选节点样式</button><button class="danger" data-batch-delete>删除所选</button></div><p class="batch-note">只修改框选节点本身，不自动扩展到折叠的隐藏后代。标题、备注、图片和表格仍各自独立。</p></div>';content.innerHTML=html;
@@ -2257,10 +2307,11 @@ function create(api){
  function show(spec,owner='style'){
   if(state.conflict&&owner!=='inline')return null;
   if(owner==='style'&&(state.editing||drag||state.pointer?.moved))return null;
-  const draft=P.trial(map(),spec);active={owner,spec,mapId:map().id};state.canvasTrial={owner};
-  layer.replaceChildren();const layout=api.paint(draft,owner==='inline'?spec.id:null);if(owner==='width'&&drag&&layout.byId[drag.id])drawGrip(layout.byId[drag.id],drag.side);return layout;
+  const draft=P.trial(map(),spec),layoutPreview=owner==='style'&&spec.kind==='map'&&spec.field==='layout';active={owner,spec,mapId:map().id,layoutPreview};state.canvasTrial={owner};
+  layer.replaceChildren();const layout=api.paint(draft,owner==='inline'?spec.id:null);if(layoutPreview){active.previewDraft=draft;active.previewLayout=layout;api.fitPreview(draft,layout);}if(owner==='width'&&drag&&layout.byId[drag.id])drawGrip(layout.byId[drag.id],drag.side);return layout;
  }
- function clear(owner){if(!active||(owner&&active.owner!==owner))return;active=null;state.canvasTrial=null;api.paint(map());api.restoreControls();sync();}
+ function clear(owner){if(!active||(owner&&active.owner!==owner))return;const restoreView=active.layoutPreview;active=null;state.canvasTrial=null;api.paint(map());if(restoreView)api.restorePreviewView();api.restoreControls();sync();}
+ function refreshPreviewView(){if(active?.layoutPreview&&active.mapId===map().id&&active.previewLayout)api.fitPreview(active.previewDraft,active.previewLayout);}
  function invalidate(){active=null;state.canvasTrial=null;}
  function valid(d){return map().id===d.mapId&&map().nodes[d.id]&&state.sel===d.id&&!state.conflict;}
  function end(cancel=false){
@@ -2310,7 +2361,7 @@ function create(api){
  },true);
  window.addEventListener('blur',()=>{end(true);clear('style');});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){end(true);clear('style');}});
- return {show,clear,invalidate,sync,cancel:()=>end(true),active:()=>active?.owner||null};
+ return {show,clear,invalidate,sync,refreshPreviewView,cancel:()=>end(true),active:()=>active?.owner||null};
 }
 global.ZCanvasInteractions={create};
 })(window);
@@ -2330,11 +2381,14 @@ function create(api){
   if(['shape','nodeShape'].includes(field)){
    if(value==='none')return svg('<text x="36" y="21" text-anchor="middle">主题</text>');
    if(value==='underline')return svg('<text x="36" y="19" text-anchor="middle">主题</text><path d="M8 27H64"/>');
+   if(value==='ellipse')return svg('<ellipse cx="36" cy="16" rx="29" ry="13"/><text x="36" y="21" text-anchor="middle">主题</text>');
+   if(value==='diamond')return svg('<path d="M36 2 L68 16 L36 30 L4 16 Z"/><text x="36" y="20" text-anchor="middle">主题</text>');
+   if(value==='hexagon')return svg('<path d="M20 3 H52 L66 16 L52 29 H20 L6 16 Z"/><text x="36" y="21" text-anchor="middle">主题</text>');
    return svg('<rect x="7" y="3" width="58" height="26" rx="'+(value==='pill'?13:value==='square'?0:5)+'"/><text x="36" y="21" text-anchor="middle">'+(value==='auto'?'自动':'主题')+'</text>');
   }
   if(field==='pattern'){if(value==='none')return svg('<rect class="sample-paper" x="4" y="2" width="64" height="28" rx="3"/>');let body='';for(let x=10;x<70;x+=12)for(let y=7;y<32;y+=10)if(value==='dots')body+='<circle cx="'+x+'" cy="'+y+'" r="1.2"/>';if(value==='grid')for(let x=10;x<70;x+=12)body+='<path d="M'+x+' 2V30"/>';if(value==='grid')for(let y=8;y<32;y+=10)body+='<path d="M4 '+y+'H68"/>';return svg(body);}
   if(['lineStyle','kind'].includes(field))return svg('<path d="'+(value==='straight'?'M6 25L66 7':value==='elbow'?'M6 25H32Q36 25 36 21V11Q36 7 40 7H66':'M6 25C40 25 32 7 66 7')+'"/><circle cx="6" cy="25" r="2"/><circle cx="66" cy="7" r="2"/>');
-  if(['lineDash','dash'].includes(field))return svg('<path d="M5 16H67" stroke-dasharray="'+(value==='dashed'?'8 5':value==='dotted'?'1 5':'none')+'" stroke-linecap="round"/>');
+  if(['lineDash','dash'].includes(field))return svg('<path d="M5 16H67" stroke-dasharray="'+(value==='dashed'?'8 5':value==='dotted'?'1 5':value==='longdash'?'14 6':value==='dashdot'?'8 4 1 4':'none')+'" stroke-linecap="round"/>');
   if(['startArrow','endArrow'].includes(field)){let d='<path d="M8 16H60"/>';if(value==='triangle')d+='<path class="sample-solid" d="M60 10L68 16L60 22Z"/>';else if(value==='arrow')d+='<path d="M59 9L67 16L59 23"/>';else if(value==='circle'||value==='dot')d+='<circle cx="62" cy="16" r="4"/>';else if(value==='diamond')d+='<path d="M58 16L63 11L68 16L63 21Z"/>';return svg(field==='startArrow'?'<g transform="translate(72 0) scale(-1 1)">'+d+'</g>':d);}
   if(field==='layout'){const left=value!=='right',right=value!=='left';return svg('<rect x="27" y="11" width="18" height="10" rx="3"/>'+(left?'<path d="M27 16H19V6H10M19 16V26H10"/>':'')+(right?'<path d="M45 16H53V6H62M53 16V26H62"/>':''));}
   if(field==='mark')return '<span class="mark-sample">'+({'':'○',todo:'□',done:'✓',star:'☆'}[value]||'○')+'</span>';
@@ -2371,7 +2425,7 @@ function create(api){
  function options(el){
   if(widgets.has(el))return;const d=describe(el);if(!d)return;
   const g=document.createElement('div');g.className='visual-choices'+(['fontFamily','labelFontFamily'].includes(d.field)?' font-choices':'');g.setAttribute('role','listbox');g.setAttribute('aria-label',el.getAttribute('aria-label')||d.field);
-  for(const o of el.options){if(o.value==='__mixed')continue;const label=choiceLabel(d,o);button(el,o.value,label,sample(d.field,o.value),g);}
+  for(const o of el.options){if(o.value==='__mixed'||(el.id==='dock-layout'&&o.hidden))continue;const label=choiceLabel(d,o);button(el,o.value,label,sample(d.field,o.value),g);}
   const t=trigger(el);el.after(t);el.hidden=true;el.tabIndex=-1;el.dataset.visualControl='true';el.setAttribute('aria-hidden','true');el.closest('.appearance-row,.relation-field,.batch-field')?.classList.add('visual-setting-row');
   const w={source:el,trigger:t,group:g,color:false};t._widget=w;widgets.set(el,w);updateWidget(el,w);
  }
@@ -2694,11 +2748,11 @@ function install(C,V,G){
  V.edgePath=function(a,b,raw){
   const v=V.normalizeAppearance(raw),mode=v.pathMode||v.lineStyle,axis=b.qisiAxis||b.side||'right';
   if(b.qisiSpine)return b.qisiSpine.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ');
-  if(axis.startsWith('directory')){const left=axis.endsWith('left'),x=cx(a)+(left?1:-1)*(a.w/2-16),y=a.y+a.h;return 'M'+x+','+y+' V'+cy(b)+' H'+(left?b.x+b.w:b.x);}
+  if(axis.startsWith('directory')){const left=axis.endsWith('left'),x=cx(a)+(left?1:-1)*(a.w/2-16),point=['ellipse','diamond','hexagon'].includes(a.shape)?global.ZRelations.position(a,{side:'bottom',t:Math.max(0,Math.min(1,(x-a.x)/a.w))},{x:cx(b),y:cy(b)}):{x,y:a.y+a.h};return 'M'+point.x+','+point.y+' V'+cy(b)+' H'+(left?b.x+b.w:b.x);}
   let p,q,vertical=axis==='down'||axis==='up';
   if(vertical){p={x:cx(a),y:axis==='down'?a.y+a.h:a.y};q={x:cx(b),y:axis==='down'?b.y:b.y+b.h};}
   else if(axis==='radial'){
-   const attach=(b,x,y)=>{const dx=x-cx(b),dy=y-cy(b),k=1/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/(b.h/2),1e-9);return {x:cx(b)+dx*k,y:cy(b)+dy*k};};p=attach(a,cx(b),cy(b));q=attach(b,cx(a),cy(a));
+   const attach=(b,x,y)=>{if(['ellipse','diamond','hexagon'].includes(b.shape))return global.ZRelations.position(b,undefined,{x,y});const dx=x-cx(b),dy=y-cy(b),k=1/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/(b.h/2),1e-9);return {x:cx(b)+dx*k,y:cy(b)+dy*k};};p=attach(a,cx(b),cy(b));q=attach(b,cx(a),cy(a));
   }else{const left=axis==='left';p={x:left?a.x:a.x+a.w,y:a.y+(a.shape==='underline'?a.h:a.h/2)};q={x:left?b.x+b.w:b.x,y:b.y+(b.shape==='underline'?b.h:b.h/2)};}
   if(mode==='straight'||axis==='radial')return 'M'+p.x+','+p.y+' L'+q.x+','+q.y;
   const mid=vertical?(p.y+q.y)/2:(p.x+q.x)/2;
@@ -2726,12 +2780,12 @@ const api={install,bounds,overlaps};if(typeof module!=='undefined'&&module.expor
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),C=window.ZCore,V=window.ZVisual;
-const seed=JSON.parse($('seed').textContent),key='zhijian:v1:'+seed.libraryId+':style-templates-v1';
+const seed=JSON.parse($('seed').textContent),legacyKey='zhijian:v1:'+seed.libraryId+':style-templates-v1',key='zhijian:v1:'+seed.libraryId+':style-templates-v2';
 let appearance,appearanceUI,stage,visualUI,queued=false,selected='',host,trigger,select,pop,list,open=false,openMapId='',hoverId='',listSignature='';
 function notice(text,error=false){appearance?.toast(text,error);}
 function store(){
  try{
-  const raw=JSON.parse(localStorage.getItem(key)||'{}'),items=[],ids=new Set();
+  const current=localStorage.getItem(key),raw=JSON.parse(current===null?(localStorage.getItem(legacyKey)||'{}'):current),items=[],ids=new Set();
   for(const t of (Array.isArray(raw.items)?raw.items:[]).slice(0,30)){
    if(!t||typeof t.id!=='string'||t.id.length>120||ids.has(t.id)||typeof t.name!=='string'||!['both','left','right'].includes(t.layout))continue;
    try{items.push({id:t.id,name:t.name.slice(0,40),layout:t.layout,appearance:V.normalizeAppearance(t.appearance)});ids.add(t.id);}catch{}
@@ -2757,13 +2811,13 @@ function current(){const m=appearance?.map();return m?{layout:m.layout,appearanc
 function fingerprint(t){return JSON.stringify({layout:t.layout,appearance:V.normalizeAppearance(t.appearance)});}
 function miniature(t){
  const a=t.appearance,shape=a.nodeShape,rx=shape==='square'?0:shape==='pill'?6:3;
- const branch=a.lineColor||'#909090',dash=a.lineDash==='dashed'?'5 3':a.lineDash==='dotted'?'1 3':'none';
+ const branch=a.lineColor||'#909090',dash=a.lineDash==='dashed'?'5 3':a.lineDash==='dotted'?'1 3':a.lineDash==='longdash'?'8 3':a.lineDash==='dashdot'?'6 3 1 3':'none';
  const path=a.lineStyle==='elbow'?'M27 18H36V7H45 M36 18V29H45':a.lineStyle==='straight'?'M27 18L45 7 M27 18L45 29':'M27 18C37 18 35 7 45 7 M27 18C37 18 35 29 45 29';
- const node=(x,y,w,h)=>shape==='none'?'':shape==='underline'?'<path d="M'+x+' '+(y+h)+'h'+w+'" stroke="#a3aaa6"/>':'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="#ffffff" stroke="#bdc4bf"/>';
+ const node=(x,y,w,h)=>{if(shape==='none')return '';if(shape==='underline')return '<path d="M'+x+' '+(y+h)+'h'+w+'" stroke="#a3aaa6"/>';if(shape==='ellipse')return '<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+(w/2)+'" ry="'+(h/2)+'" fill="#ffffff" stroke="#bdc4bf"/>';if(shape==='diamond'||shape==='hexagon'){const points=shape==='diamond'?[[x+w/2,y],[x+w,y+h/2],[x+w/2,y+h],[x,y+h/2]]:[[x+w/4,y],[x+3*w/4,y],[x+w,y+h/2],[x+3*w/4,y+h],[x+w/4,y+h],[x,y+h/2]];return '<polygon points="'+points.map(p=>p.join(',')).join(' ')+'" fill="#ffffff" stroke="#bdc4bf"/>';}return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="#ffffff" stroke="#bdc4bf"/>';};
  const body='<path d="'+path+'" fill="none" stroke="'+C.esc(branch)+'" stroke-width="'+Math.min(2.5,a.lineWidth)+'" opacity="'+a.lineOpacity+'" stroke-dasharray="'+dash+'"/>'+node(6,12,21,12)+node(45,2,17,10)+node(45,24,17,10);
  return '<svg viewBox="0 0 68 36" aria-hidden="true"><g'+(t.layout==='left'?' transform="translate(68 0) scale(-1 1)"':'')+'>'+body+'</g></svg>';
 }
-function description(t){const layout=t.appearance.layoutMode||t.layout,name=window.QisiEditorTools?.LAYOUTS.find(x=>x[0]===layout)?.[1]||({both:'双侧',left:'向左',right:'向右'}[layout]);return name+' · '+(t.appearance.pathMode==='orthogonal'?'直角折线':{curve:'曲线',elbow:'圆角折线',straight:'直线'}[t.appearance.lineStyle])+' · '+({auto:'默认形状',rounded:'圆角',square:'直角',pill:'胶囊',underline:'下划线',none:'仅文字'}[t.appearance.nodeShape]);}
+function description(t){const layout=t.appearance.layoutMode||t.layout,name=window.QisiEditorTools?.LAYOUTS.find(x=>x[0]===layout)?.[1]||({both:'双侧',left:'向左',right:'向右'}[layout]);return name+' · '+(t.appearance.pathMode==='orthogonal'?'直角折线':{curve:'曲线',elbow:'圆角折线',straight:'直线'}[t.appearance.lineStyle])+' · '+({auto:'默认形状',rounded:'圆角',square:'直角',pill:'胶囊',ellipse:'椭圆',diamond:'菱形',hexagon:'六边形',underline:'下划线',none:'仅文字'}[t.appearance.nodeShape]);}
 function clearPreview(){hoverId='';stage?.clear('template');}
 function close(focus=false){
  const was=open;open=false;openMapId='';if(pop)pop.hidden=true;
@@ -2885,6 +2939,7 @@ window.addEventListener('load',()=>{
 (()=>{
 'use strict';
 const C=ZCore,V=ZVisual,R=ZRelations,config=QisiEditorTools,$=id=>document.getElementById(id),E=C.esc;
+const hiddenLayoutChoices=new Set(['timeline-h','directory-left','directory-right']);
 let api,appearance,inspector,workspace,queued=false,styleClipboard=null;
 const COMMANDS=[['qisi-bold','加粗 / 取消加粗','Ctrl B'],['qisi-italic','斜体 / 取消斜体','Ctrl I'],['qisi-underline','下划线 / 取消下划线','Ctrl U'],['qisi-summary','创建概要','Ctrl G'],['qisi-unsummary','解除概要关联','Ctrl Shift G'],['qisi-shortcuts','快捷键速查','Ctrl /']];
 const ids=()=>api?.state.multiSelection?.size>1?[...api.state.multiSelection]:api?.state.selectionVisible?[api.state.sel]:[];
@@ -2950,7 +3005,7 @@ function appendOptions(el,options){if(!el)return;for(const [value,label]of optio
 function enhanceNative(){
  if(!api)return;const dock=$('inspector-dock'),m=api.map();
  for(const el of dock.querySelectorAll('select[data-appearance$=fontFamily],select[data-appearance$=labelFontFamily],select[data-batch-field=fontFamily]'))appendOptions(el,config.FONT_OPTIONS);
- const layout=$('dock-layout');appendOptions(layout,config.LAYOUTS);if(layout)layout.value=layoutValue(m);
+ const layout=$('dock-layout');appendOptions(layout,config.LAYOUTS);if(layout){for(const option of layout.options)option.hidden=hiddenLayoutChoices.has(option.value);layout.value=layoutValue(m);}
  const path=dock.querySelector('select[data-appearance="map:lineStyle"]');appendOptions(path,[['orthogonal','直角折线']]);if(path)path.value=m.appearance?.pathMode||V.normalizeAppearance(m.appearance).lineStyle;
  // Restore the current family before visual widgets read it (older lists have no option yet).
  for(const el of dock.querySelectorAll('select[data-appearance="node:fontFamily"]'))el.value=m.nodes[api.state.sel]?.fontFamily||'auto';
@@ -2964,7 +3019,7 @@ function decorateChoices(){
  const dock=$('inspector-dock');for(const trigger of dock.querySelectorAll('.visual-picker-trigger')){
   const w=trigger._widget,el=w?.source;if(!el||el.tagName!=='SELECT')continue;
   const field=trigger.dataset.pickerField,group=w.group;
-  for(const o of el.options){if(o.value==='__mixed')continue;let b=[...group.children].find(b=>b.dataset.choiceValue===o.value);if(!b){b=document.createElement('button');b.type='button';b.className='visual-choice';b.dataset.choiceField=field;b.dataset.choiceValue=o.value;b._source=el;b.title=o.textContent;b.setAttribute('aria-label',o.textContent);group.append(b);}
+  for(const o of el.options){if(o.value==='__mixed')continue;let b=[...group.children].find(b=>b.dataset.choiceValue===o.value);if(field==='map:layout'&&o.hidden){b?.remove();continue;}if(!b){b=document.createElement('button');b.type='button';b.className='visual-choice';b.dataset.choiceField=field;b.dataset.choiceValue=o.value;b._source=el;b.title=o.textContent;b.setAttribute('aria-label',o.textContent);group.append(b);}
    const art=layoutArt(o.value)||(config.FONT_OPTIONS.some(x=>x[0]===o.value)?'<span class="font-sample" style="font-family:'+E(V.FONTS[o.value])+'">知 Aa</span>':'');
    if(art){const sig=o.value+':'+o.textContent;if(b.dataset.extraArt!==sig){b.dataset.extraArt=sig;b.innerHTML=art+'<span class="choice-label">'+E(o.textContent)+'</span>';}}
   }
@@ -4055,6 +4110,11 @@ function reconcile(spec) {
    nodes keep byte-identical output. Otherwise
    { w, h, radius, capped, grow, deficit, dx, dy } where dx / dy are the extra
    offsets a media block needs to stay centred in the grown box. */
+function contentWidthForShape(shape, width) {
+  if (!Number.isFinite(width) || width <= 0) return width;
+  return (shape === 'ellipse' || shape === 'diamond' || shape === 'hexagon')
+    ? Math.max(1, width / 2 - 4) : width;
+}
 function fitBox(opts) {
   var shape = opts.shape || 'rounded';
   if (FLAT_SHAPES[shape]) return null;
@@ -4065,6 +4125,29 @@ function fitBox(opts) {
     : opts.stackH;
   var w0 = Math.max(opts.w || 0, opts.minW || 0);
   var h0 = Math.max(opts.h || 0, opts.minH || 0, stackH);
+  // Fit the actual text and media bands into the geometric silhouette rather
+  // than doubling the whole box. User-pinned outer widths remain fixed unless
+  // attached media cannot fit within them; fonts are never shrunk.
+  if (shape === 'ellipse' || shape === 'diamond' || shape === 'hexagon') {
+    var maxNeed = 0;
+    for (var j = 0; j < bands.length; j++) maxNeed = Math.max(maxNeed, bands[j].w + 2 * (padH + EDGE_CLEARANCE));
+    var pinned = Number.isFinite(opts.nodeWidth) && opts.nodeWidth > 0;
+    var mediaNeedsRoom = opts.policy === 'shape' && (!pinned || w0 > contentWidthForShape(shape, opts.nodeWidth));
+    var ratio = mediaNeedsRoom ? 0.5 : (pinned ? 0.8 : 0.6);
+    var outerW = Math.max(pinned ? opts.nodeWidth : w0, w0, maxNeed / ratio, 1);
+    var outerH = h0;
+    var top0 = (h0 - stackH) / 2;
+    for (var k = 0; k < bands.length; k++) {
+      var band = bands[k];
+      var x = Math.min(0.999, (band.w + 2 * (padH + EDGE_CLEARANCE)) / outerW);
+      var y = 2 * Math.max(Math.abs(top0 + band.top - h0 / 2), Math.abs(top0 + band.top + band.h - h0 / 2)) + 2 * EDGE_CLEARANCE;
+      var availableY = shape === 'ellipse' ? Math.sqrt(Math.max(0, 1 - x * x)) : shape === 'diamond' ? 1 - x : Math.min(1, 2 * (1 - x));
+      outerH = Math.max(outerH, y / Math.max(0.001, availableY));
+    }
+    return { w: outerW, h: outerH, radius: 0, capped: false,
+      grow: outerW > w0 || outerH > h0 ? 'both' : 'none', deficit: 0,
+      dx: (outerW - w0) / 2, dy: (outerH - h0) / 2 };
+  }
   var spec = { shape: shape, baseRadius: opts.baseRadius, padH: padH,
     bands: bands, stackH: stackH, anchorTop: !!opts.anchorTop };
   if (deficitAt(spec, w0, h0) <= EPS) return null;
@@ -4099,7 +4182,7 @@ var api = { PAD_H: PAD_H, EDGE_CLEARANCE: EDGE_CLEARANCE, GROW_BUDGET: GROW_BUDG
   FLAT_SHAPES: FLAT_SHAPES, drawnRadius: drawnRadius, resolveRadius: resolveRadius,
   interiorHalfWidth: interiorHalfWidth, bandDeficit: bandDeficit, deficitAt: deficitAt,
   solve: solve, textBands: textBands, buildBands: buildBands, reconcile: reconcile,
-  fitBox: fitBox };
+  contentWidthForShape: contentWidthForShape, fitBox: fitBox };
 api.install = function (C, V) {
   if (api.__installed) return false;
   api.__installed = true;
@@ -4200,8 +4283,19 @@ function paintTransient(m,editingId=null){
  $('canvas-backdrop').innerHTML=G.backgroundMarkup(m,{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);
  return l;
 }
+// Layout hover uses a display-only camera; it must never change map().view or save state.
+function fitPreview(m,l){
+ const r=workArea(),b=window.ZRelations.bounds(m,l,state.showRelations);
+ if(!b||![b.x,b.y,b.w,b.h,r.left,r.top,r.width,r.height].every(Number.isFinite)||b.w<=0||b.h<=0)return;
+ const k=Math.min(1.05,Math.max(.08,Math.min((r.width-16)/b.w,(r.height-16)/b.h)));
+ const v={k,x:r.left+r.width/2-(b.x+b.w/2)*k,y:r.top+r.height/2-(b.y+b.h/2)*k};
+ $('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);
+ $('canvas-backdrop').innerHTML=G.backgroundMarkup(m,{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);
+ $('zoom-label').textContent=Math.round(v.k*100)+'%';
+}
+function restorePreviewView(){const v=map().view;$('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);$('zoom-label').textContent=Math.round(v.k*100)+'%';}
 function renderRelations(){relationUI?.render();}
-function applyView(){const v=map().view,a=V.normalizeAppearance(map().appearance);$('canvas-area').style.setProperty('--canvas',a.background);$('canvas-backdrop').innerHTML=G.backgroundMarkup(map(),{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);$('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);$('zoom-label').textContent=Math.round(v.k*100)+'%';drawMini();stageUI?.sync();relationUI?.syncEditor?.();}
+function applyView(){const v=map().view,a=V.normalizeAppearance(map().appearance);$('canvas-area').style.setProperty('--canvas',a.background);$('canvas-backdrop').innerHTML=G.backgroundMarkup(map(),{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);$('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);$('zoom-label').textContent=Math.round(v.k*100)+'%';drawMini();stageUI?.sync();relationUI?.syncEditor?.();stageUI?.refreshPreviewView();}
 function viewChanged(){clearTimeout(state.viewTimer);state.viewTimer=setTimeout(()=>{state.viewTimer=null;scheduleSave();},250);}
 function setView(v,save=true){map().view={x:v.x,y:v.y,k:Math.max(.08,Math.min(3,v.k))};applyView();if(save)viewChanged();}
 function workArea(){const r=$('canvas').getBoundingClientRect();return workspaceUI?.visibleArea()||window.ZWorkspace.area(r.width,r.height);}
@@ -4410,7 +4504,7 @@ const features=window.ZFeatures.create({state,map,commit,dialog,closeModal,toast
  workspaceUI=window.ZWorkspace.create({state,map,commit,select,renderAll,renderSidebar,renderMap,action,toast,canvas,storageKey:STORAGE_KEY,getLibrary:()=>lib,finishEdit,setView,applyView,viewChanged,ensureSelectionVisible,dateText,icon,startEdit,toggleNode,nodeMenu,hideMenu,dialog,closeModal,exportJSON,exportPortable,saveDiagnostics:()=>({conflict:state.conflict,blocked:storageBlocked,dirty:state.dirty,hasRevision:!!lastRevision,file:!!state.fileHandle,name:state.fileHandle?.name||'',fileError:state.fileError,fileWriting:state.fileWriting,filePending:state.filePending})});
  relationUI=window.ZRelationUI.create({state,map,canvas,commit,toast,finishEdit,renderMap,openMenu,closeDetail,closeAppearance:()=>appearanceUI.close(),panelChanged:opened=>workspaceUI?.panelChanged(opened)});
   contentUI=window.ZContentUI.create({state,map,canvas,commit,dialog,closeModal,toast,finishEdit,select,pasteBranch:paste,deselectRelation:()=>relationUI.deselect()});
- stageUI=window.ZCanvasInteractions.create({state,map,canvas,commit,finishEdit,paint:paintTransient,restoreControls:renderRelations});
+ stageUI=window.ZCanvasInteractions.create({state,map,canvas,commit,finishEdit,paint:paintTransient,fitPreview,restorePreviewView,restoreControls:renderRelations});
  inlineUI=window.ZInlineEditor.create({state,canvas,toast,finish:finishEdit,undoCreation:()=>{undo();canvas.focus({preventScroll:true});},prepare:f=>contentUI.prepare(f),preview:model=>{if(!state.editing)return null;const l=stageUI.show({kind:'inline',id:state.editing.id,model},'inline');return l?{box:l.byId[state.editing.id],view:map().view}:null;},clearPreview:()=>stageUI.clear('inline')});
  const clipboardUI=window.ZClipboardUI.create({state,map,canvas,commit,toast,select,pasteBranch:paste,contentUI});
  selectionUI=window.ZSelectionUI.create({state,map,canvas,commit,toast,finishEdit,renderMap,hideMenu,deselectRelation:()=>relationUI.deselect(),applySelectionUI,deleteSelection,inspectorSync:()=>inspectorUI?.selectionChanged()});

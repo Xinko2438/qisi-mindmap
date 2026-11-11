@@ -25,7 +25,23 @@ function setRootPoint(m,id,point){if(!isRoot(m,id)||!validPoint(point))throw Err
 function parentOf(m,id){for(const n of Object.values(m.nodes))if(n.children.includes(id))return n;return null;}
 function descendants(m,id){const r=[];function visit(k){r.push(k);m.nodes[k].children.forEach(visit);}visit(id);return r;}
 function depthOf(m,id){let d=0,p=parentOf(m,id);while(p){d++;p=parentOf(m,p.id);}return d;}
+function unsupportedExtension(message){const error=Error(message);error.code='QISI_UNSUPPORTED_EXTENSION';throw error;}
+function assertSupportedExtensions(raw){
+ if(!raw||typeof raw!=='object')return;
+ const editorAvailable=!!global.ZCore?.__qisiEditorTools;
+ if(!editorAvailable&&['layoutMode','pathMode'].some(k=>raw.appearance?.[k]!==undefined))unsupportedExtension('此导入工具不支持扩展布局，无法安全保留内容；请使用栖思页面。');
+ for(const n of Object.values(raw.nodes||{})){
+  if(!n||typeof n!=='object')continue;
+  if(n.textRuns!==undefined&&!I.__qisiRichText)unsupportedExtension('此导入工具不支持富文本，无法安全保留内容；请使用支持富文本的栖思页面。');
+  if(!editorAvailable&&['fontItalic','fontUnderline','summaryOf','summaryOffset'].some(k=>n[k]!==undefined))unsupportedExtension('此导入工具不支持节点扩展样式，无法安全保留内容；请使用栖思页面。');
+  if(!editorAvailable&&n.fontFamily!==undefined&&n.fontFamily!=='auto'&&!Object.hasOwn(V.FONTS,n.fontFamily))unsupportedExtension('此导入工具不支持节点扩展字体，无法安全保留内容；请使用栖思页面。');
+  if(!Q.__qisiMedia&&n.table?.theme!==undefined)unsupportedExtension('此导入工具不支持表格扩展样式，无法安全保留内容；请使用栖思页面。');
+ }
+ if(!editorAvailable&&(Array.isArray(raw.relations)?raw.relations:[]).some(r=>['labelItalic','labelUnderline'].some(k=>r?.style?.[k]!==undefined)))unsupportedExtension('此导入工具不支持关系文字扩展样式，无法安全保留内容；请使用栖思页面。');
+ if(!editorAvailable&&(Array.isArray(raw.relations)?raw.relations:[]).some(r=>r?.style?.labelFontFamily!==undefined&&!['auto','sans','serif','system','mono'].includes(r.style.labelFontFamily)))unsupportedExtension('此导入工具不支持关系文字扩展字体，无法安全保留内容；请使用栖思页面。');
+}
 function validateMap(raw){
+ assertSupportedExtensions(raw);
  if(!raw||typeof raw!=='object'||!idOK(raw.id)||!idOK(raw.rootId)||!raw.nodes||typeof raw.nodes!=='object'||Array.isArray(raw.nodes))throw Error('导图结构不正确。');
  const appearance=raw.appearance===undefined?undefined:V.normalizeAppearance(raw.appearance);
  const entries=Object.entries(raw.nodes);if(!entries.length||entries.length>LIMITS.nodes)throw Error('单张导图需包含 1–'+LIMITS.nodes+' 个节点。');
@@ -64,15 +80,15 @@ function validateLibrary(raw){
  if(!raw||raw.format!=='zhijian'||raw.version!==1||!Array.isArray(raw.maps)||!raw.maps.length||raw.maps.length>LIMITS.maps)throw Error('不是受支持的枝间备份（v1）。');
  const maps=raw.maps.map(validateMap);if(new Set(maps.map(m=>m.id)).size!==maps.length)throw Error('导图 ID 重复。');if(maps.reduce((s,m)=>s+Object.keys(m.nodes).length,0)>LIMITS.totalNodes)throw Error('资料库节点总数超过限制。');
  const docs=(Array.isArray(raw.docs)?raw.docs:[]).slice(0,100).map(d=>({id:idOK(d.id)?d.id:uid('doc'),title:String(d.title||'参考资料').slice(0,320),note:String(d.note||'').slice(0,LIMITS.note)}));
- const snapshots=[];for(const s of (Array.isArray(raw.snapshots)?raw.snapshots:[]).slice(-8)){try{snapshots.push({id:idOK(s.id)?s.id:uid('snap'),time:String(s.time||''),reason:String(s.reason||''),map:validateMap(s.map)});}catch{}}
+ const snapshots=[];for(const s of (Array.isArray(raw.snapshots)?raw.snapshots:[]).slice(-8)){try{snapshots.push({id:idOK(s.id)?s.id:uid('snap'),time:String(s.time||''),reason:String(s.reason||''),map:validateMap(s.map)});}catch(e){if(e?.code==='QISI_UNSUPPORTED_EXTENSION')throw e;}}
  if(raw.templates!==undefined&&(!Array.isArray(raw.templates)||raw.templates.length>30))throw Error('自定义模板最多 30 个。');
  const templates=(raw.templates||[]).map(validateTemplate);
  if(new Set(templates.map(t=>t.id)).size!==templates.length)throw Error('模板 ID 重复。');
  if(templates.reduce((s,t)=>s+Object.keys(t.map.nodes).length,0)>10000)throw Error('模板总节点数超过 10000。');
- if(raw.minEditor!==undefined){const v=String(raw.minEditor).match(/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/);if(!v)throw Error('最低编辑器版本格式无效。');const parts=v.slice(1).map(Number),supported=[0,14,0],at=parts.findIndex((n,i)=>n!==supported[i]);if(at>=0&&parts[at]>supported[at])throw Error('需要更新版本的枝间编辑器。');}
+ if(raw.minEditor!==undefined){const v=String(raw.minEditor).match(/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/);if(!v)throw Error('最低编辑器版本格式无效。');const parts=v.slice(1).map(Number),supported=[0,17,0],at=parts.findIndex((n,i)=>n!==supported[i]);if(at>=0&&parts[at]>supported[at])throw Error('需要更新版本的枝间编辑器。');}
  return {format:'zhijian',version:1,minEditor:requiredEditor({maps,templates,snapshots}),libraryId:idOK(raw.libraryId)?raw.libraryId:uid('lib'),activeId:maps.some(m=>m.id===raw.activeId)?raw.activeId:maps[0].id,maps,docs,snapshots,templates,revision:String(raw.revision||''),writer:String(raw.writer||''),updatedAt:String(raw.updatedAt||'')};
 }
-function requiredEditor(lib){let need10=false,need11=false;for(const m of Q.mapList(lib)){for(const r of m.relations||[]){const s=r.style||{};if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))return '0.14.0';}for(const n of Object.values(m.nodes||{})){if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;}}return need11?'0.11.0':need10?'0.10.0':'0.8.0';}
+function requiredEditor(lib){let need10=false,need11=false,need14=false,need16=false,need17=false;const shapes=['ellipse','diamond','hexagon'];for(const m of Q.mapList(lib)){if(shapes.includes(m.appearance?.nodeShape)||['longdash','dashdot'].includes(m.appearance?.lineDash))need17=true;if(m.appearance?.layoutMode!==undefined||m.appearance?.pathMode!==undefined)need16=true;for(const r of m.relations||[]){const s=r.style||{};if(['longdash','dashdot'].includes(s.dash)||['triangle','diamond'].includes(s.startArrow)||['triangle','diamond'].includes(s.endArrow))need17=true;if(s.labelItalic||s.labelUnderline||!['system','auto','sans','serif','mono',undefined].includes(s.labelFontFamily))need16=true;if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))need14=true;}for(const n of Object.values(m.nodes||{})){if(shapes.includes(n.shape))need17=true;if(n.fontItalic||n.fontUnderline||n.summaryOf||n.summaryOffset||n.table?.theme!==undefined||!['auto','sans','serif','system','mono',undefined].includes(n.fontFamily))need16=true;if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;if(n.textRuns?.length)need16=true;}}return need17?'0.17.0':need16?'0.16.0':need14?'0.14.0':need11?'0.11.0':need10?'0.10.0':'0.8.0';}
 function serializeLibrary(lib,space=0){const packed=Q.pack({...lib,minEditor:requiredEditor(lib)}),text=JSON.stringify(packed,null,space);if(new TextEncoder().encode(text).byteLength>LIMITS.file)throw Error('备份超过 24 MB，请拆分资料库。');return text;}
 function addNode(m,parent,title='新节点',index){if(Object.keys(m.nodes).length>=LIMITS.nodes)throw Error('节点数量已达上限。');if(!m.nodes[parent])throw Error('父节点不存在。');if(depthOf(m,parent)>=LIMITS.depth)throw Error('层级已达上限。');const n=node(title);m.nodes[n.id]=n;const p=m.nodes[parent];p.collapsed=false;p.children.splice(index==null?p.children.length:index,0,n.id);return n.id;}
 function removeNode(m,id){if(!m.nodes[id])throw Error('节点不存在。');const p=parentOf(m,id);ensureRoots(m);if(!p&&m.roots.length===1)throw Error('不能删除最后一个主题。');const all=new Set(descendants(m,id));if(p)p.children=p.children.filter(k=>k!==id);else{m.roots=m.roots.filter(k=>k!==id);delete m.rootPositions[id];if(m.rootId===id)m.rootId=m.roots[0];}for(const k of all)delete m.nodes[k];m.relations=m.relations.filter(r=>!all.has(r.from)&&!all.has(r.to));m.title=label(m.nodes[m.rootId],'未命名导图');return p?.id||m.rootId;}

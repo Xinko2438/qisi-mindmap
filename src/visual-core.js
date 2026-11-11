@@ -3,7 +3,7 @@
 'use strict';
 const FONTS={sans:'"Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif',serif:'"Noto Serif CJK SC", "SimSun", "Songti SC", serif',system:'system-ui, "Microsoft YaHei", sans-serif',mono:'Consolas, "Noto Sans Mono CJK SC", "Microsoft YaHei", monospace'};
 const DEFAULT={background:'#fbfcfa',pattern:'none',patternColor:'#dce4dd',lineStyle:'curve',lineDash:'solid',lineWidth:1.3,lineOpacity:.55,lineColor:'',nodeShape:'auto',horizontalGap:48,verticalGap:18};
-const SHAPES=['auto','rounded','square','pill','underline','none'];
+const SHAPES=['auto','rounded','square','pill','ellipse','diamond','hexagon','underline','none'];
 const HEX=/^#[0-9a-f]{6}$/i;
 const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 function color(value,empty=false,transparent=false){return typeof value==='string'&&(HEX.test(value)||(empty&&value==='')||(transparent&&value==='transparent'));}
@@ -12,7 +12,7 @@ function normalizeAppearance(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('外观配置必须是对象。');
  const out={...DEFAULT};
  for(const k of ['background','patternColor','lineColor'])if(own(raw,k)){if(!color(raw[k],k==='lineColor'))throw Error('外观颜色必须是 #RRGGBB。');out[k]=raw[k];}
- const enums={pattern:['none','dots','grid'],lineStyle:['curve','elbow','straight'],lineDash:['solid','dashed','dotted'],nodeShape:SHAPES};
+ const enums={pattern:['none','dots','grid'],lineStyle:['curve','elbow','straight'],lineDash:['solid','dashed','dotted','longdash','dashdot'],nodeShape:SHAPES};
  for(const [k,values]of Object.entries(enums))if(own(raw,k)){if(!values.includes(raw[k]))throw Error('不支持的外观样式：'+k);out[k]=raw[k];}
  for(const [k,min,max]of [['lineWidth',.5,5],['lineOpacity',.15,1],['horizontalGap',20,180],['verticalGap',8,100]])if(own(raw,k)){if(!Number.isFinite(raw[k])||raw[k]<min||raw[k]>max)throw Error('连线数值超过范围：'+k);out[k]=Math.round(raw[k]*100)/100;}
  return out;
@@ -33,7 +33,7 @@ function style(m,n,d,branch='#6489b9'){
  border:n.borderColor||(shape==='none'?'transparent':shape==='underline'?branch:d===0?'#a4bbd8':d===1||d>=3?'transparent':'#dce4d9'),shape,
  radius:shape==='square'?0:shape==='pill'?999:d===0?9:6};
 }
-function dash(a){const width=a.lineWidth;return a.lineDash==='dashed'?`${6*width} ${4*width}`:a.lineDash==='dotted'?`.1 ${3.3*width}`:'';}
+function dash(a){const width=a.lineWidth;return a.lineDash==='dashed'?`${6*width} ${4*width}`:a.lineDash==='dotted'?`.1 ${3.3*width}`:a.lineDash==='longdash'?`${16*width} ${7*width}`:a.lineDash==='dashdot'?`${10*width} ${4*width} ${width} ${4*width}`:'';}
 function edgePath(a,b,raw){
  const v=normalizeAppearance(raw),right=b.side!=='left',x1=right?a.x+a.w:a.x,y1=a.y+(a.shape==='underline'?a.h:a.h/2),x2=right?b.x:b.x+b.w,y2=b.y+(b.shape==='underline'?b.h:b.h/2),mid=(x1+x2)/2;
  if(v.lineStyle==='straight'||Math.abs(y1-y2)<.01)return `M${x1},${y1} L${x2},${y2}`;

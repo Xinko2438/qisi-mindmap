@@ -20,14 +20,7 @@ function patchWithDetails(input){
   html=html.replace(anchor,()=>next);edits.push({label,anchor:sha(anchor)});return true;
  }
 
- /* ---- 1. Version gate: this candidate really reads and writes runs. ---- */
- replace('minEditor supported ceiling','supported=[0,14,0]','supported=[0,16,0]');
- /* The original returns 0.14.0 the moment it sees a styled relation label. Flags are
-    accumulated here so a document carrying both runs and 0.14 features declares the
-    highest requirement instead of silently downgrading to 0.14.0. */
- replace('requiredEditor body',
-  "function requiredEditor(lib){let need10=false,need11=false;for(const m of Q.mapList(lib)){for(const r of m.relations||[]){const s=r.style||{};if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))return '0.14.0';}for(const n of Object.values(m.nodes||{})){if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;}}return need11?'0.11.0':need10?'0.10.0':'0.8.0';}",
-  "function requiredEditor(lib){let need10=false,need11=false,need14=false,need16=false;for(const m of Q.mapList(lib)){for(const r of m.relations||[]){const s=r.style||{};if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))need14=true;}for(const n of Object.values(m.nodes||{})){if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;if(n.textRuns?.length)need16=true;}}return need16?'0.16.0':need14?'0.14.0':need11?'0.11.0':need10?'0.10.0':'0.8.0';}");
+ /* Version support and requiredEditor are shared in src/core.js for browser and CLI. */
 
  /* ---- 2. Layout: rich nodes measure per run with the real stack/weight/color. ---- */
  replace('layout inline branch',
@@ -46,19 +39,6 @@ function patchWithDetails(input){
   "function plainTitle(n,text){n.title=String(text).replaceAll(OBJECT,'');delete n.inlineImages;delete n.textRuns;return n;}");
 
  /* ---- 4. Template chain: v6 declares 0.16.0, and specs accept textRuns. ---- */
- replace('templateText version',
-  ",version=minEditor==='0.11.0'?5:minEditor==='0.10.0'?4:3;",
-  ",version=minEditor==='0.16.0'?6:minEditor==='0.11.0'?5:minEditor==='0.10.0'?4:3;");
- replace('parseTemplate version list',
-  "if(raw.format!=='zhijian-template'||![1,2,3,4,5].includes(raw.version))throw Error('不是受支持的枝间模板。');",
-  "if(raw.format!=='zhijian-template'||![1,2,3,4,5,6].includes(raw.version))throw Error('不是受支持的枝间模板。');");
- replace('parseTemplate minEditor check',
-  "if((raw.version===2&&raw.minEditor!=='0.7.0')||(raw.version===3&&raw.minEditor!=='0.8.0')||(raw.version===4&&raw.minEditor!=='0.10.0')||(raw.version===5&&raw.minEditor!=='0.11.0'))throw Error('需要对应版本的枝间编辑器来读取此模板。');",
-  "if((raw.version===2&&raw.minEditor!=='0.7.0')||(raw.version===3&&raw.minEditor!=='0.8.0')||(raw.version===4&&raw.minEditor!=='0.10.0')||(raw.version===5&&raw.minEditor!=='0.11.0')||(raw.version===6&&raw.minEditor!=='0.16.0'))throw Error('需要对应版本的枝间编辑器来读取此模板。');");
- replace('fromSpec field list',
-  "for(const k of ['note','color','fontSize','side','mark','fontFamily','fontWeight','textColor','fillColor','borderColor','shape','nodeWidth','images','inlineImages','table'])",
-  "for(const k of ['note','color','fontSize','side','mark','fontFamily','fontWeight','textColor','fillColor','borderColor','shape','nodeWidth','images','inlineImages','table','textRuns'])");
-
  /* ---- 5. Inject the model before the first script that reads or migrates persisted data. ----
 
     The formal bundle loads v2/preset-theme.js, which runs migrateStorage -> C.validateLibrary
@@ -80,7 +60,7 @@ function patchWithDetails(input){
 
  if(html.split('id="qisi-rich-text-core"').length-1!==1)throw Error('Module injection is not idempotent.');
  if(html.split('QisiRichText.install').length-1>1)throw Error('Unexpected duplicate install call.');
- assert.ok(html.includes('supported=[0,16,0]'),'Version gate missing');
+ assert.ok(html.includes('supported=[0,17,0]'),'Version gate missing');
  assert.ok(html.includes('need16=true'),'requiredEditor run detection missing');
  return {html,edits,moduleSHA256:sha(readModule()),alreadyApplied:false};
 }

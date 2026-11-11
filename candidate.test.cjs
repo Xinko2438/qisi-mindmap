@@ -31,3 +31,22 @@ test('build refuses to overwrite unrelated output without explicit force',()=>{
 test('pipeline does not expose a verifier that requires private historical files',()=>{
  const pipeline=require('./v2/web-experience/pipeline.cjs');assert.equal(typeof pipeline.patch,'function');assert.equal('assertVerified' in pipeline,false);assert.doesNotMatch(fs.readFileSync(path.join(root,'v2/web-experience/pipeline.cjs'),'utf8'),/candidate-acceptance\.json|require\(['"]\.\/verify\.cjs/);
 });
+test('default test command covers all new visual customization checks',()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+ for(const name of ['shape-enhancement','relation-customization','branch-anchor','branch-style-customization','customization-version','style-template-isolation'])assert.ok(p.scripts.test.includes('tests/'+name+'.test.cjs'),name);
+});
+test('highlight browser regression has a documented npm entry',()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));assert.equal(p.scripts['test:highlight'],'node tests/highlight-browser.cjs');
+});
+test('layout preview browser regression has a documented npm entry',()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));assert.equal(p.scripts['test:layout-preview'],'node tests/layout-preview-browser.cjs');
+});
+test('layout visibility browser regression has a documented npm entry',()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));assert.equal(p.scripts['test:layout-visibility'],'node tests/layout-visibility-browser.cjs');
+});
+
+test('file manifest matches the current distributed files',()=>{
+ const crypto=require('node:crypto');const text=fs.readFileSync(path.join(root,'FILES.sha256'),'utf8');const entries=text.trim().split(/\r?\n/).map(line=>{const m=/^([a-f0-9]{64})  (.+)$/.exec(line);assert.ok(m,'invalid manifest line');return [m[2],m[1]];});
+ const files=new Map(entries);assert.equal(files.size,entries.length,'duplicate entries');for(const [name,hash]of entries){assert.ok(!path.isAbsolute(name)&&!name.split('/').includes('..'),'unsafe manifest path');const bytes=fs.readFileSync(path.join(root,name));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),hash,name);}
+ for(const name of ['qisi.html','tests/shape-enhancement.test.cjs','tests/visual-customization-browser.cjs'])assert.ok(files.has(name),'missing '+name);
+});

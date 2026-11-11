@@ -75,11 +75,11 @@ function install(C,V,G){
  V.edgePath=function(a,b,raw){
   const v=V.normalizeAppearance(raw),mode=v.pathMode||v.lineStyle,axis=b.qisiAxis||b.side||'right';
   if(b.qisiSpine)return b.qisiSpine.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ');
-  if(axis.startsWith('directory')){const left=axis.endsWith('left'),x=cx(a)+(left?1:-1)*(a.w/2-16),y=a.y+a.h;return 'M'+x+','+y+' V'+cy(b)+' H'+(left?b.x+b.w:b.x);}
+  if(axis.startsWith('directory')){const left=axis.endsWith('left'),x=cx(a)+(left?1:-1)*(a.w/2-16),point=['ellipse','diamond','hexagon'].includes(a.shape)?global.ZRelations.position(a,{side:'bottom',t:Math.max(0,Math.min(1,(x-a.x)/a.w))},{x:cx(b),y:cy(b)}):{x,y:a.y+a.h};return 'M'+point.x+','+point.y+' V'+cy(b)+' H'+(left?b.x+b.w:b.x);}
   let p,q,vertical=axis==='down'||axis==='up';
   if(vertical){p={x:cx(a),y:axis==='down'?a.y+a.h:a.y};q={x:cx(b),y:axis==='down'?b.y:b.y+b.h};}
   else if(axis==='radial'){
-   const attach=(b,x,y)=>{const dx=x-cx(b),dy=y-cy(b),k=1/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/(b.h/2),1e-9);return {x:cx(b)+dx*k,y:cy(b)+dy*k};};p=attach(a,cx(b),cy(b));q=attach(b,cx(a),cy(a));
+   const attach=(b,x,y)=>{if(['ellipse','diamond','hexagon'].includes(b.shape))return global.ZRelations.position(b,undefined,{x,y});const dx=x-cx(b),dy=y-cy(b),k=1/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/(b.h/2),1e-9);return {x:cx(b)+dx*k,y:cy(b)+dy*k};};p=attach(a,cx(b),cy(b));q=attach(b,cx(a),cy(a));
   }else{const left=axis==='left';p={x:left?a.x:a.x+a.w,y:a.y+(a.shape==='underline'?a.h:a.h/2)};q={x:left?b.x+b.w:b.x,y:b.y+(b.shape==='underline'?b.h:b.h/2)};}
   if(mode==='straight'||axis==='radial')return 'M'+p.x+','+p.y+' L'+q.x+','+q.y;
   const mid=vertical?(p.y+q.y)/2:(p.x+q.x)/2;

@@ -50,6 +50,12 @@ function patchWithDetails(html) {
   const NM_ANCHOR = 'function nodeMarkup(m,b,{selected=false,match=false,controls=true}={}){' + NL + ' const n=m.nodes[b.id],';
   replace(NM_ANCHOR, 'function nodeMarkup(m,b,{selected=false,match=false,controls=true}={}){' + NL + readAsset('title-helper.js') + NL + ' const n=m.nodes[b.id],', 'graphics shift helpers');
 
+  // Wrapped text uses the inscribed content width while a user-pinned node
+  // width continues to describe the outer visible silhouette.
+  replace('const lines=wrap(n.title,(n.nodeWidth||contentMax)-30,',
+    'const __shapeWidth=globalThis.ZContainerFit?.contentWidthForShape(visual.shape,n.nodeWidth)||n.nodeWidth;const lines=wrap(n.title,(__shapeWidth||contentMax)-30,', 'shape-pinned text width');
+  replace('minWidth:n.nodeWidth||min,minHeight:', 'minWidth:__shapeWidth||min,minHeight:', 'shape-pinned inline width');
+  replace('titleWidth=inlineTitle?.w||(n.nodeWidth||Math.min(', 'titleWidth=inlineTitle?.w||(__shapeWidth||Math.min(', 'shape-pinned content width');
   /* 4. core.js box(): reconcile the box before children / span are computed, so
         the new size feeds the whole layout including sibling spacing. */
   const BOX_ANCHOR = 'const content=(n.images?.length||n.table)?Q.layout(n,{titleWidth,titleHeight,measure:(text,s,weight)=>measure(text,s,d,V.FONTS.sans,weight)}):null,w=content?.w||titleWidth,h=content?.h||titleHeight;';
@@ -58,7 +64,7 @@ function patchWithDetails(html) {
     'let w=baseW,h=baseH,boxDx=0,boxDy=0,boxRadius;',
     'const __CF=globalThis.ZContainerFit;',
     'if(__CF){const __bands=__cfBands({lines,lineH:size+6,titleHeight,widthOf:s=>measure(s,size,d,visual.stack,visual.weight),inlineTitle,content});',
-    'const __fit=__CF.fitBox({shape:visual.shape,baseRadius:visual.radius,nodeWidth:n.nodeWidth?baseW:undefined,w:baseW,h:baseH,stackH:content?content.h:titleHeight,bands:__bands,padH:content?0:__CF.EDGE_CLEARANCE,policy:content?' + DQ + 'shape' + DQ + ':' + DQ + 'box' + DQ + '});',
+    'const __fit=__CF.fitBox({shape:visual.shape,baseRadius:visual.radius,nodeWidth:n.nodeWidth||undefined,w:baseW,h:baseH,stackH:content?content.h:titleHeight,bands:__bands,padH:content?0:__CF.EDGE_CLEARANCE,policy:content?' + DQ + 'shape' + DQ + ':' + DQ + 'box' + DQ + '});',
     'if(__fit){w=__fit.w;h=__fit.h;boxDx=__fit.dx;boxDy=__fit.dy;boxRadius=__fit.radius;}}',
     'if(boxRadius===undefined&&__CF)boxRadius=__CF.drawnRadius(visual.shape,visual.radius,w,h);'
   ].join(NL + ' ');

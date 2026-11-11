@@ -2,12 +2,12 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),C=window.ZCore,V=window.ZVisual;
-const seed=JSON.parse($('seed').textContent),key='zhijian:v1:'+seed.libraryId+':style-templates-v1';
+const seed=JSON.parse($('seed').textContent),legacyKey='zhijian:v1:'+seed.libraryId+':style-templates-v1',key='zhijian:v1:'+seed.libraryId+':style-templates-v2';
 let appearance,appearanceUI,stage,visualUI,queued=false,selected='',host,trigger,select,pop,list,open=false,openMapId='',hoverId='',listSignature='';
 function notice(text,error=false){appearance?.toast(text,error);}
 function store(){
  try{
-  const raw=JSON.parse(localStorage.getItem(key)||'{}'),items=[],ids=new Set();
+  const current=localStorage.getItem(key),raw=JSON.parse(current===null?(localStorage.getItem(legacyKey)||'{}'):current),items=[],ids=new Set();
   for(const t of (Array.isArray(raw.items)?raw.items:[]).slice(0,30)){
    if(!t||typeof t.id!=='string'||t.id.length>120||ids.has(t.id)||typeof t.name!=='string'||!['both','left','right'].includes(t.layout))continue;
    try{items.push({id:t.id,name:t.name.slice(0,40),layout:t.layout,appearance:V.normalizeAppearance(t.appearance)});ids.add(t.id);}catch{}
@@ -33,13 +33,13 @@ function current(){const m=appearance?.map();return m?{layout:m.layout,appearanc
 function fingerprint(t){return JSON.stringify({layout:t.layout,appearance:V.normalizeAppearance(t.appearance)});}
 function miniature(t){
  const a=t.appearance,shape=a.nodeShape,rx=shape==='square'?0:shape==='pill'?6:3;
- const branch=a.lineColor||'#909090',dash=a.lineDash==='dashed'?'5 3':a.lineDash==='dotted'?'1 3':'none';
+ const branch=a.lineColor||'#909090',dash=a.lineDash==='dashed'?'5 3':a.lineDash==='dotted'?'1 3':a.lineDash==='longdash'?'8 3':a.lineDash==='dashdot'?'6 3 1 3':'none';
  const path=a.lineStyle==='elbow'?'M27 18H36V7H45 M36 18V29H45':a.lineStyle==='straight'?'M27 18L45 7 M27 18L45 29':'M27 18C37 18 35 7 45 7 M27 18C37 18 35 29 45 29';
- const node=(x,y,w,h)=>shape==='none'?'':shape==='underline'?'<path d="M'+x+' '+(y+h)+'h'+w+'" stroke="#a3aaa6"/>':'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="#ffffff" stroke="#bdc4bf"/>';
+ const node=(x,y,w,h)=>{if(shape==='none')return '';if(shape==='underline')return '<path d="M'+x+' '+(y+h)+'h'+w+'" stroke="#a3aaa6"/>';if(shape==='ellipse')return '<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+(w/2)+'" ry="'+(h/2)+'" fill="#ffffff" stroke="#bdc4bf"/>';if(shape==='diamond'||shape==='hexagon'){const points=shape==='diamond'?[[x+w/2,y],[x+w,y+h/2],[x+w/2,y+h],[x,y+h/2]]:[[x+w/4,y],[x+3*w/4,y],[x+w,y+h/2],[x+3*w/4,y+h],[x+w/4,y+h],[x,y+h/2]];return '<polygon points="'+points.map(p=>p.join(',')).join(' ')+'" fill="#ffffff" stroke="#bdc4bf"/>';}return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="#ffffff" stroke="#bdc4bf"/>';};
  const body='<path d="'+path+'" fill="none" stroke="'+C.esc(branch)+'" stroke-width="'+Math.min(2.5,a.lineWidth)+'" opacity="'+a.lineOpacity+'" stroke-dasharray="'+dash+'"/>'+node(6,12,21,12)+node(45,2,17,10)+node(45,24,17,10);
  return '<svg viewBox="0 0 68 36" aria-hidden="true"><g'+(t.layout==='left'?' transform="translate(68 0) scale(-1 1)"':'')+'>'+body+'</g></svg>';
 }
-function description(t){const layout=t.appearance.layoutMode||t.layout,name=window.QisiEditorTools?.LAYOUTS.find(x=>x[0]===layout)?.[1]||({both:'双侧',left:'向左',right:'向右'}[layout]);return name+' · '+(t.appearance.pathMode==='orthogonal'?'直角折线':{curve:'曲线',elbow:'圆角折线',straight:'直线'}[t.appearance.lineStyle])+' · '+({auto:'默认形状',rounded:'圆角',square:'直角',pill:'胶囊',underline:'下划线',none:'仅文字'}[t.appearance.nodeShape]);}
+function description(t){const layout=t.appearance.layoutMode||t.layout,name=window.QisiEditorTools?.LAYOUTS.find(x=>x[0]===layout)?.[1]||({both:'双侧',left:'向左',right:'向右'}[layout]);return name+' · '+(t.appearance.pathMode==='orthogonal'?'直角折线':{curve:'曲线',elbow:'圆角折线',straight:'直线'}[t.appearance.lineStyle])+' · '+({auto:'默认形状',rounded:'圆角',square:'直角',pill:'胶囊',ellipse:'椭圆',diamond:'菱形',hexagon:'六边形',underline:'下划线',none:'仅文字'}[t.appearance.nodeShape]);}
 function clearPreview(){hoverId='';stage?.clear('template');}
 function close(focus=false){
  const was=open;open=false;openMapId='';if(pop)pop.hidden=true;

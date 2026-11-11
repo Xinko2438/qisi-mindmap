@@ -296,6 +296,11 @@ function reconcile(spec) {
    nodes keep byte-identical output. Otherwise
    { w, h, radius, capped, grow, deficit, dx, dy } where dx / dy are the extra
    offsets a media block needs to stay centred in the grown box. */
+function contentWidthForShape(shape, width) {
+  if (!Number.isFinite(width) || width <= 0) return width;
+  return (shape === 'ellipse' || shape === 'diamond' || shape === 'hexagon')
+    ? Math.max(1, width / 2 - 4) : width;
+}
 function fitBox(opts) {
   var shape = opts.shape || 'rounded';
   if (FLAT_SHAPES[shape]) return null;
@@ -306,6 +311,29 @@ function fitBox(opts) {
     : opts.stackH;
   var w0 = Math.max(opts.w || 0, opts.minW || 0);
   var h0 = Math.max(opts.h || 0, opts.minH || 0, stackH);
+  // Fit the actual text and media bands into the geometric silhouette rather
+  // than doubling the whole box. User-pinned outer widths remain fixed unless
+  // attached media cannot fit within them; fonts are never shrunk.
+  if (shape === 'ellipse' || shape === 'diamond' || shape === 'hexagon') {
+    var maxNeed = 0;
+    for (var j = 0; j < bands.length; j++) maxNeed = Math.max(maxNeed, bands[j].w + 2 * (padH + EDGE_CLEARANCE));
+    var pinned = Number.isFinite(opts.nodeWidth) && opts.nodeWidth > 0;
+    var mediaNeedsRoom = opts.policy === 'shape' && (!pinned || w0 > contentWidthForShape(shape, opts.nodeWidth));
+    var ratio = mediaNeedsRoom ? 0.5 : (pinned ? 0.8 : 0.6);
+    var outerW = Math.max(pinned ? opts.nodeWidth : w0, w0, maxNeed / ratio, 1);
+    var outerH = h0;
+    var top0 = (h0 - stackH) / 2;
+    for (var k = 0; k < bands.length; k++) {
+      var band = bands[k];
+      var x = Math.min(0.999, (band.w + 2 * (padH + EDGE_CLEARANCE)) / outerW);
+      var y = 2 * Math.max(Math.abs(top0 + band.top - h0 / 2), Math.abs(top0 + band.top + band.h - h0 / 2)) + 2 * EDGE_CLEARANCE;
+      var availableY = shape === 'ellipse' ? Math.sqrt(Math.max(0, 1 - x * x)) : shape === 'diamond' ? 1 - x : Math.min(1, 2 * (1 - x));
+      outerH = Math.max(outerH, y / Math.max(0.001, availableY));
+    }
+    return { w: outerW, h: outerH, radius: 0, capped: false,
+      grow: outerW > w0 || outerH > h0 ? 'both' : 'none', deficit: 0,
+      dx: (outerW - w0) / 2, dy: (outerH - h0) / 2 };
+  }
   var spec = { shape: shape, baseRadius: opts.baseRadius, padH: padH,
     bands: bands, stackH: stackH, anchorTop: !!opts.anchorTop };
   if (deficitAt(spec, w0, h0) <= EPS) return null;
@@ -340,7 +368,7 @@ var api = { PAD_H: PAD_H, EDGE_CLEARANCE: EDGE_CLEARANCE, GROW_BUDGET: GROW_BUDG
   FLAT_SHAPES: FLAT_SHAPES, drawnRadius: drawnRadius, resolveRadius: resolveRadius,
   interiorHalfWidth: interiorHalfWidth, bandDeficit: bandDeficit, deficitAt: deficitAt,
   solve: solve, textBands: textBands, buildBands: buildBands, reconcile: reconcile,
-  fitBox: fitBox };
+  contentWidthForShape: contentWidthForShape, fitBox: fitBox };
 api.install = function (C, V) {
   if (api.__installed) return false;
   api.__installed = true;

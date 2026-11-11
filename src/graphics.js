@@ -8,8 +8,17 @@ function nodeMarkup(m,b,{selected=false,match=false,controls=true}={}){
  const n=m.nodes[b.id],I=typeof module!=='undefined'&&module.exports?require('./inline-core.js'):global.ZInline,s=V.style(m,n,b.d,b.color),radius=Math.min(s.radius,b.h/2),fill=match?'#fffae9':V.svgColor(s.fill),border=V.svgColor(s.border),frame=(s.shape==='none'||s.shape==='underline')?'none':border;
  const level=b.d>3?'deep':b.d,lh=b.size+6,total=b.lines.length*lh;
  let html=`<g data-id="${E(b.id)}" class="map-node level-${level}${selected?' selected':''}${match?' match':''}" transform="translate(${b.x},${b.y})" role="button" aria-label="${E(C.label(n))}" aria-expanded="${n.children.length?!n.collapsed:false}"><title>${E(C.label(n))}</title><rect class="node-box" width="${b.w}" height="${b.h}" rx="${radius}" style="fill:${fill};stroke:${frame};stroke-width:${b.d===0?1.4:1}"/>`;
+ if(['ellipse','diamond','hexagon'].includes(s.shape)){
+  const paint=`style="fill:${fill};stroke:${frame};stroke-width:${b.d===0?1.4:1}"`;
+  const frameShape=s.shape==='ellipse'?`<ellipse class="node-box" cx="${b.w/2}" cy="${b.h/2}" rx="${b.w/2}" ry="${b.h/2}" ${paint}/>`:s.shape==='diamond'?`<polygon class="node-box" points="${b.w/2},0 ${b.w},${b.h/2} ${b.w/2},${b.h} 0,${b.h/2}" ${paint}/>`:`<polygon class="node-box" points="${b.w/4},0 ${b.w*3/4},0 ${b.w},${b.h/2} ${b.w*3/4},${b.h} ${b.w/4},${b.h} 0,${b.h/2}" ${paint}/>`;
+  html=html.replace(/<rect class="node-box"[^>]*\/>/,()=>frameShape);
+ }
  if(s.shape==='underline')html+=`<path class="node-underline" d="M0,${b.h} H${b.w}" style="fill:none;stroke:${border};stroke-width:1.3;pointer-events:none"/>`;
- html+=`<rect class="selection-halo" x="-3" y="-3" width="${b.w+6}" height="${b.h+6}" rx="${radius+2}" fill="none" stroke="#7298d5" stroke-width="2" pointer-events="none"/>`;
+ const haloPaint='fill="none" stroke="#7298d5" stroke-width="2" pointer-events="none"';
+ if(s.shape==='ellipse')html+=`<ellipse class="selection-halo" cx="${b.w/2}" cy="${b.h/2}" rx="${b.w/2}" ry="${b.h/2}" ${haloPaint}/>`;
+ else if(s.shape==='diamond')html+=`<polygon class="selection-halo" points="${b.w/2},0 ${b.w},${b.h/2} ${b.w/2},${b.h} 0,${b.h/2}" ${haloPaint}/>`;
+ else if(s.shape==='hexagon')html+=`<polygon class="selection-halo" points="${b.w/4},0 ${b.w*3/4},0 ${b.w},${b.h/2} ${b.w*3/4},${b.h} ${b.w/4},${b.h} 0,${b.h/2}" ${haloPaint}/>`;
+ else html+=`<rect class="selection-halo" x="0" y="0" width="${b.w}" height="${b.h}" rx="${radius}" ry="${radius}" ${haloPaint}/>`;
  if(b.inlineTitle)html+=I.markup(b.inlineTitle,s,b.w);else {html+=`<text class="node-title" x="${b.w/2}" y="${(b.content?.titleHeight||b.h)/2-total/2+b.size+1}" text-anchor="middle" font-family="${E(s.stack)}" font-size="${b.size}" font-weight="${s.weight}" fill="${s.text}">`;
  b.lines.forEach((line,i)=>html+=`<tspan x="${b.w/2}" dy="${i?lh:0}">${E(line)}</tspan>`);html+='</text>';}
  if(b.content)html+=Q.markup(b.content,V.FONTS.sans);

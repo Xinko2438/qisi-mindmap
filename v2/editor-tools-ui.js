@@ -2,6 +2,7 @@
 (()=>{
 'use strict';
 const C=ZCore,V=ZVisual,R=ZRelations,config=QisiEditorTools,$=id=>document.getElementById(id),E=C.esc;
+const hiddenLayoutChoices=new Set(['timeline-h','directory-left','directory-right']);
 let api,appearance,inspector,workspace,queued=false,styleClipboard=null;
 const COMMANDS=[['qisi-bold','加粗 / 取消加粗','Ctrl B'],['qisi-italic','斜体 / 取消斜体','Ctrl I'],['qisi-underline','下划线 / 取消下划线','Ctrl U'],['qisi-summary','创建概要','Ctrl G'],['qisi-unsummary','解除概要关联','Ctrl Shift G'],['qisi-shortcuts','快捷键速查','Ctrl /']];
 const ids=()=>api?.state.multiSelection?.size>1?[...api.state.multiSelection]:api?.state.selectionVisible?[api.state.sel]:[];
@@ -67,7 +68,7 @@ function appendOptions(el,options){if(!el)return;for(const [value,label]of optio
 function enhanceNative(){
  if(!api)return;const dock=$('inspector-dock'),m=api.map();
  for(const el of dock.querySelectorAll('select[data-appearance$=fontFamily],select[data-appearance$=labelFontFamily],select[data-batch-field=fontFamily]'))appendOptions(el,config.FONT_OPTIONS);
- const layout=$('dock-layout');appendOptions(layout,config.LAYOUTS);if(layout)layout.value=layoutValue(m);
+ const layout=$('dock-layout');appendOptions(layout,config.LAYOUTS);if(layout){for(const option of layout.options)option.hidden=hiddenLayoutChoices.has(option.value);layout.value=layoutValue(m);}
  const path=dock.querySelector('select[data-appearance="map:lineStyle"]');appendOptions(path,[['orthogonal','直角折线']]);if(path)path.value=m.appearance?.pathMode||V.normalizeAppearance(m.appearance).lineStyle;
  // Restore the current family before visual widgets read it (older lists have no option yet).
  for(const el of dock.querySelectorAll('select[data-appearance="node:fontFamily"]'))el.value=m.nodes[api.state.sel]?.fontFamily||'auto';
@@ -81,7 +82,7 @@ function decorateChoices(){
  const dock=$('inspector-dock');for(const trigger of dock.querySelectorAll('.visual-picker-trigger')){
   const w=trigger._widget,el=w?.source;if(!el||el.tagName!=='SELECT')continue;
   const field=trigger.dataset.pickerField,group=w.group;
-  for(const o of el.options){if(o.value==='__mixed')continue;let b=[...group.children].find(b=>b.dataset.choiceValue===o.value);if(!b){b=document.createElement('button');b.type='button';b.className='visual-choice';b.dataset.choiceField=field;b.dataset.choiceValue=o.value;b._source=el;b.title=o.textContent;b.setAttribute('aria-label',o.textContent);group.append(b);}
+  for(const o of el.options){if(o.value==='__mixed')continue;let b=[...group.children].find(b=>b.dataset.choiceValue===o.value);if(field==='map:layout'&&o.hidden){b?.remove();continue;}if(!b){b=document.createElement('button');b.type='button';b.className='visual-choice';b.dataset.choiceField=field;b.dataset.choiceValue=o.value;b._source=el;b.title=o.textContent;b.setAttribute('aria-label',o.textContent);group.append(b);}
    const art=layoutArt(o.value)||(config.FONT_OPTIONS.some(x=>x[0]===o.value)?'<span class="font-sample" style="font-family:'+E(V.FONTS[o.value])+'">知 Aa</span>':'');
    if(art){const sig=o.value+':'+o.textContent;if(b.dataset.extraArt!==sig){b.dataset.extraArt=sig;b.innerHTML=art+'<span class="choice-label">'+E(o.textContent)+'</span>';}}
   }

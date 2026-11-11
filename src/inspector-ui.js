@@ -39,7 +39,7 @@ function create(api){
   html+='<label class="batch-field"><span>字号</span><input data-batch-field="fontSize" type="number" min="10" max="48" placeholder="'+(font.mixed?'混合':'')+'" value="'+(font.mixed?'':E(font.value))+'"></label>';
   html+=batchSelect('fontFamily','字体',[['auto','默认'],['sans','无衬线'],['serif','衬线'],['system','系统'],['mono','等宽']],val('fontFamily'));
   html+=batchSelect('fontWeight','字重',[['400','常规'],['600','加粗']],val('fontWeight'));
-  html+=batchSelect('shape','形状',[['auto','跟随全图'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['underline','下划线'],['none','仅文字']],val('shape'));
+  html+=batchSelect('shape','形状',[['auto','跟随全图'],['rounded','圆角矩形'],['square','直角矩形'],['pill','胶囊'],['ellipse','椭圆'],['diamond','菱形'],['hexagon','六边形'],['underline','下划线'],['none','仅文字']],val('shape'));
   html+=batchSelect('mark','标记',[['','无'],['todo','待办'],['done','完成'],['star','重点']],val('mark'));
   for(const k of ['textColor','fillColor','borderColor','color']){const v=val(k);html+='<label class="batch-field"><span>'+labels[k]+(v.mixed?' <small class="batch-mixed">混合</small>':'')+'</span><input data-batch-field="'+k+'" type="text" maxlength="11" placeholder="'+(k==='fillColor'?'#RRGGBB / transparent':'#RRGGBB')+'" value="'+(v.mixed?'':E(v.value))+'"></label>';}
   html+='</div><div class="batch-actions"><button data-batch-reset>恢复所选节点样式</button><button class="danger" data-batch-delete>删除所选</button></div><p class="batch-note">只修改框选节点本身，不自动扩展到折叠的隐藏后代。标题、备注、图片和表格仍各自独立。</p></div>';content.innerHTML=html;

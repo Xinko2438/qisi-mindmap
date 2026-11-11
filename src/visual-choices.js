@@ -13,11 +13,14 @@ function create(api){
   if(['shape','nodeShape'].includes(field)){
    if(value==='none')return svg('<text x="36" y="21" text-anchor="middle">主题</text>');
    if(value==='underline')return svg('<text x="36" y="19" text-anchor="middle">主题</text><path d="M8 27H64"/>');
+   if(value==='ellipse')return svg('<ellipse cx="36" cy="16" rx="29" ry="13"/><text x="36" y="21" text-anchor="middle">主题</text>');
+   if(value==='diamond')return svg('<path d="M36 2 L68 16 L36 30 L4 16 Z"/><text x="36" y="20" text-anchor="middle">主题</text>');
+   if(value==='hexagon')return svg('<path d="M20 3 H52 L66 16 L52 29 H20 L6 16 Z"/><text x="36" y="21" text-anchor="middle">主题</text>');
    return svg('<rect x="7" y="3" width="58" height="26" rx="'+(value==='pill'?13:value==='square'?0:5)+'"/><text x="36" y="21" text-anchor="middle">'+(value==='auto'?'自动':'主题')+'</text>');
   }
   if(field==='pattern'){if(value==='none')return svg('<rect class="sample-paper" x="4" y="2" width="64" height="28" rx="3"/>');let body='';for(let x=10;x<70;x+=12)for(let y=7;y<32;y+=10)if(value==='dots')body+='<circle cx="'+x+'" cy="'+y+'" r="1.2"/>';if(value==='grid')for(let x=10;x<70;x+=12)body+='<path d="M'+x+' 2V30"/>';if(value==='grid')for(let y=8;y<32;y+=10)body+='<path d="M4 '+y+'H68"/>';return svg(body);}
   if(['lineStyle','kind'].includes(field))return svg('<path d="'+(value==='straight'?'M6 25L66 7':value==='elbow'?'M6 25H32Q36 25 36 21V11Q36 7 40 7H66':'M6 25C40 25 32 7 66 7')+'"/><circle cx="6" cy="25" r="2"/><circle cx="66" cy="7" r="2"/>');
-  if(['lineDash','dash'].includes(field))return svg('<path d="M5 16H67" stroke-dasharray="'+(value==='dashed'?'8 5':value==='dotted'?'1 5':'none')+'" stroke-linecap="round"/>');
+  if(['lineDash','dash'].includes(field))return svg('<path d="M5 16H67" stroke-dasharray="'+(value==='dashed'?'8 5':value==='dotted'?'1 5':value==='longdash'?'14 6':value==='dashdot'?'8 4 1 4':'none')+'" stroke-linecap="round"/>');
   if(['startArrow','endArrow'].includes(field)){let d='<path d="M8 16H60"/>';if(value==='triangle')d+='<path class="sample-solid" d="M60 10L68 16L60 22Z"/>';else if(value==='arrow')d+='<path d="M59 9L67 16L59 23"/>';else if(value==='circle'||value==='dot')d+='<circle cx="62" cy="16" r="4"/>';else if(value==='diamond')d+='<path d="M58 16L63 11L68 16L63 21Z"/>';return svg(field==='startArrow'?'<g transform="translate(72 0) scale(-1 1)">'+d+'</g>':d);}
   if(field==='layout'){const left=value!=='right',right=value!=='left';return svg('<rect x="27" y="11" width="18" height="10" rx="3"/>'+(left?'<path d="M27 16H19V6H10M19 16V26H10"/>':'')+(right?'<path d="M45 16H53V6H62M53 16V26H62"/>':''));}
   if(field==='mark')return '<span class="mark-sample">'+({'':'○',todo:'□',done:'✓',star:'☆'}[value]||'○')+'</span>';
@@ -54,7 +57,7 @@ function create(api){
  function options(el){
   if(widgets.has(el))return;const d=describe(el);if(!d)return;
   const g=document.createElement('div');g.className='visual-choices'+(['fontFamily','labelFontFamily'].includes(d.field)?' font-choices':'');g.setAttribute('role','listbox');g.setAttribute('aria-label',el.getAttribute('aria-label')||d.field);
-  for(const o of el.options){if(o.value==='__mixed')continue;const label=choiceLabel(d,o);button(el,o.value,label,sample(d.field,o.value),g);}
+  for(const o of el.options){if(o.value==='__mixed'||(el.id==='dock-layout'&&o.hidden))continue;const label=choiceLabel(d,o);button(el,o.value,label,sample(d.field,o.value),g);}
   const t=trigger(el);el.after(t);el.hidden=true;el.tabIndex=-1;el.dataset.visualControl='true';el.setAttribute('aria-hidden','true');el.closest('.appearance-row,.relation-field,.batch-field')?.classList.add('visual-setting-row');
   const w={source:el,trigger:t,group:g,color:false};t._widget=w;widgets.set(el,w);updateWidget(el,w);
  }

@@ -8,8 +8,12 @@
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test candidate.test.cjs tests/forest.test.cjs tests/appearance.test.cjs tests/relations.test.cjs",
-    "test:browser": "node tests/browser-integration.cjs"
+    "test": "node --test candidate.test.cjs tests/forest.test.cjs tests/appearance.test.cjs tests/relations.test.cjs tests/shape-enhancement.test.cjs tests/relation-customization.test.cjs tests/branch-anchor.test.cjs tests/customization-version.test.cjs tests/style-template-isolation.test.cjs tests/branch-style-customization.test.cjs",
+    "test:browser": "node tests/browser-integration.cjs",
+    "test:visual": "node tests/visual-customization-browser.cjs",
+    "test:highlight": "node tests/highlight-browser.cjs",
+    "test:layout-preview": "node tests/layout-preview-browser.cjs",
+    "test:layout-visibility": "node tests/layout-visibility-browser.cjs"
   },
   "license": "MIT"
 }

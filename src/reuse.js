@@ -18,9 +18,10 @@ function fromSpec(raw){
   const obj=typeof value==='string'?{title:value}:value;
   if(!obj||typeof obj!=='object'||Array.isArray(obj)||seen.has(obj))throw Error('树形内容无效或含循环。');seen.add(obj);
   if(typeof obj.title!=='string'||obj.title.length>C.LIMITS.title)throw Error('每个节点都需要合法的 title。');
+  if(obj.textRuns!==undefined&&!global.ZInline?.__qisiRichText)throw Error('此导入工具不支持富文本，无法安全保留内容；请使用支持富文本的栖思页面。');if(!global.ZCore?.__qisiEditorTools&&['fontItalic','fontUnderline','summaryOf','summaryOffset'].some(k=>obj[k]!==undefined))throw Error('此导入工具不支持节点扩展样式，无法安全保留内容；请使用栖思页面。');
   if(obj.children!==undefined&&!Array.isArray(obj.children))throw Error('children 必须是数组。');
   const id=parent?C.addNode(m,parent,obj.title):m.rootId,n=m.nodes[id];n.title=obj.title;
-  for(const k of ['note','color','fontSize','side','mark','fontFamily','fontWeight','textColor','fillColor','borderColor','shape','nodeWidth','images','inlineImages','table'])if(obj[k]!==undefined)n[k]=obj[k];
+  for(const k of ['note','color','fontSize','side','mark','fontFamily','fontWeight','textColor','fillColor','borderColor','shape','nodeWidth','images','inlineImages','table','fontItalic','fontUnderline','summaryOf','summaryOffset','textRuns'])if(obj[k]!==undefined)n[k]=obj[k];
   if(obj.ref!==undefined){if(typeof obj.ref!=='string'||!obj.ref||refs.has(obj.ref))throw Error('ref 必须是唯一的非空字符串。');refs.set(obj.ref,id);}
   for(const ch of obj.children||[])walk(ch,id,depth+1);
   n.collapsed=depth>=2&&n.children.length>0;return id;
@@ -41,8 +42,8 @@ function instantiate(template,title){
  return C.validateMap(m);
 }
 function saveTemplate(map,name,description='来自我的导图'){return C.validateTemplate({id:C.uid('tpl'),name,description,createdAt:new Date().toISOString(),map:C.clone(map)});}
-function templateText(t){const template=C.validateTemplate(t),minEditor=C.requiredEditor({templates:[template]}),version=minEditor==='0.11.0'?5:minEditor==='0.10.0'?4:3;return JSON.stringify({format:'zhijian-template',version,minEditor,template},null,2);}
-function parseTemplate(text){const raw=JSON.parse(text);if(raw.format!=='zhijian-template'||![1,2,3,4,5].includes(raw.version))throw Error('不是受支持的枝间模板。');if((raw.version===2&&raw.minEditor!=='0.7.0')||(raw.version===3&&raw.minEditor!=='0.8.0')||(raw.version===4&&raw.minEditor!=='0.10.0')||(raw.version===5&&raw.minEditor!=='0.11.0'))throw Error('需要对应版本的枝间编辑器来读取此模板。');return C.validateTemplate(raw.template);}
+function templateText(t){const template=C.validateTemplate(t),required=C.requiredEditor({templates:[template]}),minEditor=required==='0.14.0'?'0.16.0':required,version=minEditor==='0.17.0'?7:minEditor==='0.16.0'?6:minEditor==='0.11.0'?5:minEditor==='0.10.0'?4:3;return JSON.stringify({format:'zhijian-template',version,minEditor,template},null,2);}
+function parseTemplate(text){const raw=JSON.parse(text);if(raw.format!=='zhijian-template'||![1,2,3,4,5,6,7].includes(raw.version))throw Error('不是受支持的枝间模板。');if((raw.version===2&&raw.minEditor!=='0.7.0')||(raw.version===3&&raw.minEditor!=='0.8.0')||(raw.version===4&&raw.minEditor!=='0.10.0')||(raw.version===5&&raw.minEditor!=='0.11.0')||(raw.version===6&&raw.minEditor!=='0.16.0')||(raw.version===7&&raw.minEditor!=='0.17.0'))throw Error('需要对应版本的枝间编辑器来读取此模板。');return C.validateTemplate(raw.template);}
 function outline(text){
  if(typeof text!=='string'||!text.trim())throw Error('请输入要添加的大纲。');if(text.length>100000)throw Error('本次大纲过长，请拆分。');
  const root={title:'批量输入',children:[]},stack=[{indent:-1,node:root}];let prior=-1,count=0;

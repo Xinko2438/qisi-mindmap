@@ -19,10 +19,11 @@ function create(api){
  function show(spec,owner='style'){
   if(state.conflict&&owner!=='inline')return null;
   if(owner==='style'&&(state.editing||drag||state.pointer?.moved))return null;
-  const draft=P.trial(map(),spec);active={owner,spec,mapId:map().id};state.canvasTrial={owner};
-  layer.replaceChildren();const layout=api.paint(draft,owner==='inline'?spec.id:null);if(owner==='width'&&drag&&layout.byId[drag.id])drawGrip(layout.byId[drag.id],drag.side);return layout;
+  const draft=P.trial(map(),spec),layoutPreview=owner==='style'&&spec.kind==='map'&&spec.field==='layout';active={owner,spec,mapId:map().id,layoutPreview};state.canvasTrial={owner};
+  layer.replaceChildren();const layout=api.paint(draft,owner==='inline'?spec.id:null);if(layoutPreview){active.previewDraft=draft;active.previewLayout=layout;api.fitPreview(draft,layout);}if(owner==='width'&&drag&&layout.byId[drag.id])drawGrip(layout.byId[drag.id],drag.side);return layout;
  }
- function clear(owner){if(!active||(owner&&active.owner!==owner))return;active=null;state.canvasTrial=null;api.paint(map());api.restoreControls();sync();}
+ function clear(owner){if(!active||(owner&&active.owner!==owner))return;const restoreView=active.layoutPreview;active=null;state.canvasTrial=null;api.paint(map());if(restoreView)api.restorePreviewView();api.restoreControls();sync();}
+ function refreshPreviewView(){if(active?.layoutPreview&&active.mapId===map().id&&active.previewLayout)api.fitPreview(active.previewDraft,active.previewLayout);}
  function invalidate(){active=null;state.canvasTrial=null;}
  function valid(d){return map().id===d.mapId&&map().nodes[d.id]&&state.sel===d.id&&!state.conflict;}
  function end(cancel=false){
@@ -72,7 +73,7 @@ function create(api){
  },true);
  window.addEventListener('blur',()=>{end(true);clear('style');});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){end(true);clear('style');}});
- return {show,clear,invalidate,sync,cancel:()=>end(true),active:()=>active?.owner||null};
+ return {show,clear,invalidate,sync,refreshPreviewView,cancel:()=>end(true),active:()=>active?.owner||null};
 }
 global.ZCanvasInteractions={create};
 })(window);

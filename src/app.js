@@ -86,8 +86,19 @@ function paintTransient(m,editingId=null){
  $('canvas-backdrop').innerHTML=G.backgroundMarkup(m,{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);
  return l;
 }
+// Layout hover uses a display-only camera; it must never change map().view or save state.
+function fitPreview(m,l){
+ const r=workArea(),b=window.ZRelations.bounds(m,l,state.showRelations);
+ if(!b||![b.x,b.y,b.w,b.h,r.left,r.top,r.width,r.height].every(Number.isFinite)||b.w<=0||b.h<=0)return;
+ const k=Math.min(1.05,Math.max(.08,Math.min((r.width-16)/b.w,(r.height-16)/b.h)));
+ const v={k,x:r.left+r.width/2-(b.x+b.w/2)*k,y:r.top+r.height/2-(b.y+b.h/2)*k};
+ $('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);
+ $('canvas-backdrop').innerHTML=G.backgroundMarkup(m,{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);
+ $('zoom-label').textContent=Math.round(v.k*100)+'%';
+}
+function restorePreviewView(){const v=map().view;$('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);$('zoom-label').textContent=Math.round(v.k*100)+'%';}
 function renderRelations(){relationUI?.render();}
-function applyView(){const v=map().view,a=V.normalizeAppearance(map().appearance);$('canvas-area').style.setProperty('--canvas',a.background);$('canvas-backdrop').innerHTML=G.backgroundMarkup(map(),{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);$('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);$('zoom-label').textContent=Math.round(v.k*100)+'%';drawMini();stageUI?.sync();relationUI?.syncEditor?.();}
+function applyView(){const v=map().view,a=V.normalizeAppearance(map().appearance);$('canvas-area').style.setProperty('--canvas',a.background);$('canvas-backdrop').innerHTML=G.backgroundMarkup(map(),{x:0,y:0,w:'100%',h:'100%'},'canvas-pattern',`translate(${v.x},${v.y}) scale(${v.k})`);$('world').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);$('zoom-label').textContent=Math.round(v.k*100)+'%';drawMini();stageUI?.sync();relationUI?.syncEditor?.();stageUI?.refreshPreviewView();}
 function viewChanged(){clearTimeout(state.viewTimer);state.viewTimer=setTimeout(()=>{state.viewTimer=null;scheduleSave();},250);}
 function setView(v,save=true){map().view={x:v.x,y:v.y,k:Math.max(.08,Math.min(3,v.k))};applyView();if(save)viewChanged();}
 function workArea(){const r=$('canvas').getBoundingClientRect();return workspaceUI?.visibleArea()||window.ZWorkspace.area(r.width,r.height);}
@@ -296,7 +307,7 @@ const features=window.ZFeatures.create({state,map,commit,dialog,closeModal,toast
  workspaceUI=window.ZWorkspace.create({state,map,commit,select,renderAll,renderSidebar,renderMap,action,toast,canvas,storageKey:STORAGE_KEY,getLibrary:()=>lib,finishEdit,setView,applyView,viewChanged,ensureSelectionVisible,dateText,icon,startEdit,toggleNode,nodeMenu,hideMenu,dialog,closeModal,exportJSON,exportPortable,saveDiagnostics:()=>({conflict:state.conflict,blocked:storageBlocked,dirty:state.dirty,hasRevision:!!lastRevision,file:!!state.fileHandle,name:state.fileHandle?.name||'',fileError:state.fileError,fileWriting:state.fileWriting,filePending:state.filePending})});
  relationUI=window.ZRelationUI.create({state,map,canvas,commit,toast,finishEdit,renderMap,openMenu,closeDetail,closeAppearance:()=>appearanceUI.close(),panelChanged:opened=>workspaceUI?.panelChanged(opened)});
   contentUI=window.ZContentUI.create({state,map,canvas,commit,dialog,closeModal,toast,finishEdit,select,pasteBranch:paste,deselectRelation:()=>relationUI.deselect()});
- stageUI=window.ZCanvasInteractions.create({state,map,canvas,commit,finishEdit,paint:paintTransient,restoreControls:renderRelations});
+ stageUI=window.ZCanvasInteractions.create({state,map,canvas,commit,finishEdit,paint:paintTransient,fitPreview,restorePreviewView,restoreControls:renderRelations});
  inlineUI=window.ZInlineEditor.create({state,canvas,toast,finish:finishEdit,prepare:f=>contentUI.prepare(f),preview:model=>{if(!state.editing)return null;const l=stageUI.show({kind:'inline',id:state.editing.id,model},'inline');return l?{box:l.byId[state.editing.id],view:map().view}:null;},clearPreview:()=>stageUI.clear('inline')});
  const clipboardUI=window.ZClipboardUI.create({state,map,canvas,commit,toast,select,pasteBranch:paste,contentUI});
  selectionUI=window.ZSelectionUI.create({state,map,canvas,commit,toast,finishEdit,renderMap,hideMenu,deselectRelation:()=>relationUI.deselect(),applySelectionUI,deleteSelection,inspectorSync:()=>inspectorUI?.selectionChanged()});
