@@ -29,8 +29,8 @@ function style(m,n,d,branch='#6489b9'){
  const a=normalizeAppearance(m.appearance),family=n.fontFamily&&n.fontFamily!=='auto'?n.fontFamily:(d<=1?'serif':'sans');
  const shape=n.shape&&n.shape!=='auto'?n.shape:(a.nodeShape==='auto'?'rounded':a.nodeShape);
  return {size:n.fontSize||(d===0?22:d===1?16:d===2?15:14),family,stack:FONTS[family],weight:n.fontWeight||400,
- text:n.textColor||(d<=1?branch:'#43584a'),fill:n.fillColor||(shape==='underline'||shape==='none'?'transparent':d===0?'#eff4fb':d===1?'#f7f9f4':d>=3?'#fbfcfa':'#fffffe'),
- border:n.borderColor||(shape==='none'?'transparent':shape==='underline'?branch:d===0?'#a4bbd8':d===1||d>=3?'transparent':'#dce4d9'),shape,
+ text:n.textColor||'#333333',fill:n.fillColor||(shape==='underline'||shape==='none'?'transparent':'#ffffff'),
+ border:n.borderColor||(shape==='none'?'transparent':shape==='underline'?branch:d===0?'#d0d0d0':'#e0e0e0'),shape,
  radius:shape==='square'?0:shape==='pill'?999:d===0?9:6};
 }
 function dash(a){const width=a.lineWidth;return a.lineDash==='dashed'?`${6*width} ${4*width}`:a.lineDash==='dotted'?`.1 ${3.3*width}`:a.lineDash==='longdash'?`${16*width} ${7*width}`:a.lineDash==='dashdot'?`${10*width} ${4*width} ${width} ${4*width}`:'';}

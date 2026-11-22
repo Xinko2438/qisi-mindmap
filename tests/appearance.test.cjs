@@ -32,3 +32,14 @@ test('非法目标、自身、后代和根节点不能移动',()=>{const m=sampl
 test('根分支在空白插入意图里可换边和排序',()=>{const m=sample(),a=id(m,'A'),b=id(m,'B');C.applyMoveIntent(m,a,{target:b,kind:'after',side:'right'});assert.equal(m.nodes[a].side,'right');assert.equal(m.nodes[m.rootId].children.indexOf(a),m.nodes[m.rootId].children.indexOf(b)+1);});
 test('可预览收起父节点的展开结果而不提前修改',()=>{const m=sample(),a=id(m,'A'),b=id(m,'B');m.nodes[b].collapsed=true;const plan=C.previewMove(m,a,{target:b,kind:'child'});assert.equal(m.nodes[b].collapsed,true);assert.equal(plan.map.nodes[b].collapsed,false);assert.equal(C.parentOf(plan.map,a).id,b);});
 test('未来版本拒绝，旧版本在新程序中正常升级',()=>{const lib=C.validateLibrary(seed);lib.minEditor='0.18.0';assert.throws(()=>C.validateLibrary(lib));lib.minEditor='0.3.0';assert.equal(C.validateLibrary(lib).minEditor,'0.8.0');});
+test('default nodes use white fill and neutral text independently of branch color',()=>{
+ const map=sample(),node=map.nodes[map.rootId];
+ for(let depth=0;depth<=4;depth++){
+  const style=V.style(map,node,depth,'#4b7a5e');
+  assert.equal(style.fill,'#ffffff');
+  assert.equal(style.text,'#333333');
+ }
+ assert.equal(V.style(map,{...node,fillColor:'#ffeedd',textColor:'#334455'},1).fill,'#ffeedd');
+ assert.equal(V.style(map,{...node,shape:'underline'},1,'#4b7a5e').border,'#4b7a5e');
+ assert.equal(V.style(map,{...node,shape:'none'},1).fill,'transparent');
+});

@@ -61,8 +61,8 @@ body.qisi-v2 {
 .qisi-v2 .canvas-area{background:var(--canvas,#fcfcfc)}
 .qisi-v2 .statusbar{display:none!important}
 .qisi-v2 .map-node .fold rect{fill:#ffffff;stroke:#d9d9d9}.qisi-v2 .map-node .fold text,.qisi-v2 .map-node .note-indicator{fill:#a5a5a5}
-.qisi-v2 .map-node.selected>.selection-halo{stroke:#8c8c8c!important;stroke-width:2;opacity:.92}
-@media(hover:hover){.qisi-v2 .map-node:not(.selected):hover>.selection-halo{stroke:#b4b4b4!important;stroke-width:1.2;opacity:.4}}
+.qisi-v2 .map-node.selected>.selection-halo{stroke:#777777!important;stroke-width:1.6;opacity:1}
+@media(hover:hover){.qisi-v2 .map-node:not(.selected):hover>.selection-halo{stroke:#aaaaaa!important;stroke-width:1.4;opacity:1}}
 .qisi-v2 .selection-marquee{border-color:#999999;background:#a6a6a614;box-shadow:0 0 0 1px #fff8 inset}
 .qisi-v2 .node-width-grip{stroke:#a7a7a7;fill:#ffffff}
 .qisi-v2 .rich-node-editor,.qisi-v2 .relation-label-editor{border-color:#a8a8a8;background:#fffffff5;box-shadow:0 0 0 2px #aaaaaa13,0 4px 13px #3a3a3a0c}

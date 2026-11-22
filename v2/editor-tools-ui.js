@@ -118,7 +118,7 @@ document.addEventListener('keydown',e=>{
 },true);
 window.addEventListener('load',()=>{
  const dock=$('inspector-dock');new MutationObserver(schedule).observe(dock,{subtree:true,childList:true});
- const menu=$('popup-menu');new MutationObserver(()=>{if(menu.hidden||menu.querySelector('[data-qisi-menu-added]'))return;const b=document.createElement('button');b.type='button';b.dataset.qisiMenuAdded='true';b.setAttribute('role','menuitem');b.textContent='创建概要';const small=document.createElement('small');small.textContent='Ctrl G';b.append(small);b.onclick=()=>{menu.hidden=true;summary();};menu.append(b);}).observe(menu,{childList:true});
+ const menu=$('popup-menu');new MutationObserver(()=>{if(menu.hidden||menu.querySelector('[data-qisi-menu-added]'))return;const b=document.createElement('button');b.type='button';b.className='menu-item';b.dataset.qisiMenuAdded='true';b.setAttribute('role','menuitem');const label=document.createElement('span');label.textContent='创建概要';const key=document.createElement('kbd');key.textContent='Ctrl G';b.append(label,key);b.onclick=()=>{menu.hidden=true;summary();};menu.append(b);}).observe(menu,{childList:true});
  schedule();
 },{once:true});
 })();
