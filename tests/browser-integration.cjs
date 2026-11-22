@@ -50,6 +50,7 @@ await run('导入入口支持粘贴、校验、预览与取消',async p=>{
  assert.equal(await p.evaluate(()=>JSON.stringify(Zhijian.getDocument())),before);
  await p.locator('#import-text').fill('# 粘贴测试\n- 第一项\n  - 子项');
  await p.locator('#modal-actions').getByRole('button',{name:'预览导入'}).click();
+ await p.waitForFunction(()=>document.querySelector('#modal-title')?.textContent==='导入预览');
  assert.equal(await p.locator('#modal-title').innerText(),'导入预览');
  assert.equal(await p.evaluate(()=>JSON.stringify(Zhijian.getDocument())),before);
  await p.locator('#modal-actions').getByRole('button',{name:'取消',exact:true}).click();
@@ -79,5 +80,51 @@ await run('导入弹窗文件入口与粘贴 OPML、JSON',async p=>{
   await p.locator('#modal-actions').getByRole('button',{name:'合并导入',exact:true}).click();
  }
  assert.equal(await p.evaluate(()=>Zhijian.getDocument().maps.length),count+3);
+});
+await run('Tab退出编辑后回到画布，继续Tab新建子节点',async p=>{
+ await load(p);
+ const parent=p.locator('.map-node[data-id="organize-1"]');
+ await parent.click();await p.locator('#canvas').press('Tab');
+ const editor=p.locator('#inline-editor');await editor.fill('可独立分支');
+ await editor.press('Tab');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'canvas');
+ const independent=(await p.evaluate(()=>Zhijian.getState())).selectedId;
+ assert.equal((await p.evaluate(id=>Zhijian.getDocument().maps[0].nodes[id].title,independent)),'可独立分支');
+ await p.keyboard.press('Tab');
+ const childEditor=p.locator('#inline-editor');await childEditor.fill('Tab生成的子节点');await childEditor.press('Enter');
+ const child=(await p.evaluate(id=>Zhijian.getDocument().maps[0].nodes[id].children[0],independent));
+ assert.equal((await p.evaluate(id=>Zhijian.getDocument().maps[0].nodes[id].title,child)),'Tab生成的子节点');
+ const canvas=p.locator('#canvas');
+ const openSpace=()=>canvas.evaluate(el=>{
+  const r=el.getBoundingClientRect(),boxes=[...el.querySelectorAll('.map-node')].map(n=>n.getBoundingClientRect());
+  for(let y=r.bottom-80;y>r.top+70;y-=45)for(let x=r.right-90;x>r.left+70;x-=45){
+   const hit=document.elementFromPoint(x,y);
+   if(!el.contains(hit)||boxes.some(b=>x>=b.left-60&&x<=b.right+60&&y>=b.top-60&&y<=b.bottom+60))continue;
+   return{x,y};
+  }throw Error('找不到远离节点的空白区域');
+ });
+ const center=async id=>{const b=await p.locator('.map-node[data-id="'+id+'"] .node-box').boundingBox();return{x:b.x+b.width/2,y:b.y+b.height/2};};
+ const drag=async(id,to)=>{const from=await center(id);await p.mouse.move(from.x,from.y);await p.mouse.down();await p.mouse.move(to.x,to.y,{steps:8});};
+ await canvas.press('1');await drag(independent,await openSpace());
+ assert.equal(await p.locator('.root-drag-preview').count(),1);
+ assert.ok((await p.locator('#drag-ghost').innerText()).includes('分离'));
+ await p.mouse.up();assert.ok((await p.evaluate(()=>Zhijian.getState())).rootIds.includes(independent),'first blank drop should detach the branch');
+ await p.keyboard.press('Control+z');assert.ok(!(await p.evaluate(()=>Zhijian.getState())).rootIds.includes(independent),'undo should restore previous tree nesting');
+ await p.keyboard.press('Control+Shift+z');assert.ok((await p.evaluate(()=>Zhijian.getState())).rootIds.includes(independent),'undo or redo should restore independent branch');
+ await canvas.press('1');await drag(independent,await center('organize-2'));
+ assert.ok(await p.locator('.map-node[data-id="organize-2"]').evaluate(el=>el.classList.contains('drop-child')),'drop over node previews attachment');
+ await p.mouse.up();
+ assert.ok((await p.evaluate(id=>Zhijian.getDocument().maps[0].nodes['organize-2'].children.includes(id),independent)),'release should attach topic to target node');
+ assert.ok(!(await p.evaluate(()=>Zhijian.getState())).rootIds.includes(independent),'branch should be attached after release or undo');
+ await p.keyboard.press('Control+z');assert.ok((await p.evaluate(()=>Zhijian.getState())).rootIds.includes(independent));
+ await p.keyboard.press('Control+z');assert.ok(!(await p.evaluate(()=>Zhijian.getState())).rootIds.includes(independent));
+ await p.keyboard.press('Control+z');assert.equal((await p.evaluate(id=>Zhijian.getDocument().maps[0].nodes[id].title,independent)),'可独立分支');
+ const locate=p.locator('.qisi-locate-button');
+ await p.locator('#app-menu-button').focus();
+ await p.keyboard.press('Tab');
+ const canvasFocus=p.locator('#canvas');
+ assert.equal(await canvasFocus.evaluate(el=>el.matches(':focus-visible')),true,'keyboard focus indicator should be visible on canvas');
+ assert.equal(await canvasFocus.evaluate(el=>getComputedStyle(el).outlineOffset),'-2px','focus ring should sit inside the canvas');
+ assert.ok((await p.locator('style#qisi-v2-theme').innerText()).includes(':focus-visible{outline:2px solid #666666;outline-offset:-2px}'));
 });
 await browser.close();let hash=crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');console.log(JSON.stringify({sha256:hash,results,network,errors},null,2));clean();if(results.some(x=>x.status==='fail')||network.length||errors.length)process.exitCode=1;})().catch(async e=>{console.error(e);if(browser)await browser.close();process.exitCode=1});

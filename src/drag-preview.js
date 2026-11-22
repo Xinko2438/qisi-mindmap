@@ -15,24 +15,27 @@ function create(api){
   const m=map(),rect=canvas.getBoundingClientRect(),hit=document.elementFromPoint(e.clientX,e.clientY);
   if(!hit||!canvas.contains(hit)||e.clientX<rect.x||e.clientY<rect.y||e.clientX>rect.right||e.clientY>rect.bottom)return {invalid:true,reason:'画布以外不会移动节点'};
   const view=m.view,dragX=(e.clientX-rect.left-view.x)/view.k,dragY=(e.clientY-rect.top-view.y)/view.k,hitNode=hit.closest('.map-node')?.dataset.id;
-   if(C.isRoot(m,p.id)&&!(e.altKey&&hitNode&&!p.dragIds.has(hitNode))){const point=C.rootPoint(m,p.id),sx=(p.x-rect.left-p.view.x)/p.view.k,sy=(p.y-rect.top-p.view.y)/p.view.k;return {kind:'root-position',point:{x:point.x+dragX-sx,y:point.y+dragY-sy},target:p.id};}
-   if(!C.isRoot(m,p.id)&&e.altKey&&!hitNode)return {kind:'detach',point:{x:dragX,y:dragY},target:p.id};
+   if(C.isRoot(m,p.id)&&(!hitNode||hitNode===p.id)){const point=C.rootPoint(m,p.id),sx=(p.x-rect.left-p.view.x)/p.view.k,sy=(p.y-rect.top-p.view.y)/p.view.k;return {kind:'root-position',point:{x:point.x+dragX-sx,y:point.y+dragY-sy},target:p.id};}
+   const offset=state.layout.byId[p.id];
+  const startX=(p.x-rect.left-p.view.x)/p.view.k,startY=(p.y-rect.top-p.view.y)/p.view.k;
+  const detachPoint=offset?{x:offset.x+offset.w/2+dragX-startX,y:offset.y+offset.h/2+dragY-startY}:{x:dragX,y:dragY};
+  if(e.altKey&&!hitNode)return {kind:'detach',point:detachPoint,target:p.id};
   const el=hit.closest('.map-node'),target=el?.dataset.id;
   if(target){
    if(p.dragIds.has(target))return {invalid:true,reason:target===p.id?'原位置 · 松开不移动':'不能移入自己的子分支'};
    const b=el.getBoundingClientRect(),fraction=(e.clientY-b.top)/b.height;
-   const kind=C.isRoot(m,target)?'child':fraction<.24?'before':fraction>.76?'after':'child';
+   const kind=C.isRoot(m,p.id)||C.isRoot(m,target)?'child':fraction<.24?'before':fraction>.76?'after':'child';
    const parent=kind==='child'?target:C.parentOf(m,target).id;
    return {target,kind,...(C.isRoot(m,parent)?{side:C.isRoot(m,target)?(e.clientX<(b.left+b.right)/2?'left':'right'):state.layout.byId[target].side}:{})};
   }
   // In empty space a top-level branch can be inserted between other root branches.
   const localRoot=C.rootOf(m,p.id);if(!state.focus&&C.parentOf(m,p.id)?.id===localRoot&&m.layout==='both'){
    const root=state.layout.byId[localRoot],v=m.view,wx=(e.clientX-rect.left-v.x)/v.k,wy=(e.clientY-rect.top-v.y)/v.k,side=wx<root.x+root.w/2?'left':'right';
-   const candidates=state.layout.nodes.filter(b=>b.d===1&&b.treeRootId===localRoot&&b.side===side&&b.id!==p.id).sort((a,b)=>a.y-b.y);
+   const candidates=state.layout.nodes.filter(b=>b.d===1&&b.treeRootId===localRoot&&b.side===side&&b.id!==p.id&&wx>=b.x-28/v.k&&wx<=b.x+b.w+28/v.k&&wy>=b.y-28/v.k&&wy<=b.y+b.h+28/v.k).sort((a,b)=>a.y-b.y);
    const next=candidates.find(b=>wy<b.y+b.h/2),last=candidates.at(-1);
    if(next)return {target:next.id,kind:'before',side};
    if(last)return {target:last.id,kind:'after',side};
-   return {target:localRoot,kind:'child',side};
+   // Farther from insertion slots, use the empty canvas to detach.
   }
   // Sibling gaps are usable insertion zones, without forcing precise pixel hunting.
   const v=m.view,wx=(e.clientX-rect.left-v.x)/v.k,wy=(e.clientY-rect.top-v.y)/v.k;
@@ -40,7 +43,7 @@ function create(api){
   for(const b of state.layout.nodes){if(b.d===0||p.dragIds.has(b.id)||wx<b.x-10||wx>b.x+b.w+10)continue;
    const edge=wy<b.y?b.y:wy>b.y+b.h?b.y+b.h:null;if(edge===null)continue;const d=Math.abs(wy-edge)*v.k;
    if(d<22&&d<distance){distance=d;nearest={target:b.id,kind:wy<b.y?'before':'after',...(C.isRoot(m,C.parentOf(m,b.id)?.id)?{side:b.side}:{})};}
-  }return nearest;
+  }return nearest||{kind:'detach',point:detachPoint,target:p.id};
  }
  function update(e,fromPan=false){
   const p=state.pointer;if(!p||p.mode!=='node'||!p.moved)return;
@@ -52,7 +55,7 @@ function create(api){
   const key=JSON.stringify(intent);
   if(key!==signature){signature=key;layer.replaceChildren();document.querySelectorAll('.drop-target,.drop-before,.drop-after').forEach(el=>el.classList.remove('drop-target','drop-before','drop-after'));
    if(intent&&!intent.invalid){try{plan=C.previewMove(m,p.id,intent,{focusId:state.focus,measure});if(!plan.moved)throw Error('目标不在当前可见分支中。');
-    if(intent.kind==='root-position'||intent.kind==='detach'){layer.innerHTML=plan.layout.nodes.filter(b=>p.dragIds.has(b.id)).map(b=>`<rect class="root-drag-preview" data-preview-id="${C.esc(b.id)}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"/>`).join('');}else{
+    if(intent.kind==='root-position'||intent.kind==='detach'){layer.innerHTML=[plan.moved].map(b=>`<rect class="root-drag-preview" data-preview-id="${C.esc(b.id)}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"/>`).join('');}else{
  const b=plan.moved,targetBox=state.layout.byId[intent.target],parent=state.layout.byId[plan.parentId]||plan.layout.byId[plan.parentId],side=b.side,v=m.view,r=canvas.getBoundingClientRect();
     // The slot expresses insertion order, not a node prematurely replacing its neighbour.
     // A narrow strip also remains legible when the future subtree extends off-screen.
@@ -73,10 +76,10 @@ function create(api){
    }catch(error){intent={invalid:true,reason:error.message};}}
    p.drop=intent;p.previewPlan=plan?{x:plan.moved.x,y:plan.moved.y,parentId:plan.parentId}:null;
   }else intent=p.drop;
-  const target=intent&&!intent.invalid?m.nodes[intent.target]?.title:'',description=intent?.invalid?intent.reason:intent?(['root-position','detach'].includes(intent.kind)?'独立主题位置：':intent.kind==='child'?'放入：':intent.kind==='before'?'插到前面：':'插到后面：')+target:'拖到节点或分支间隙，松开才修改';
+  const target=intent&&!intent.invalid?m.nodes[intent.target]?.title:'',description=intent?.invalid?intent.reason:intent?(intent.kind==='root-position'?'移动主题：':intent.kind==='detach'?'分离为独立主题：':intent.kind==='child'?'移入此节点：':intent.kind==='before'?'插到前面：':'插到后面：')+target:'拖到节点可挂接，拖到空白处分离或移动主题';
   ghost.hidden=false;ghost.classList.toggle('invalid',!!intent?.invalid);ghost.innerHTML=`<strong>${C.esc(n?.title||'')}</strong><small>${C.esc(description)}</small>`;
   ghost.style.left=Math.min(innerWidth-265,Math.max(8,e.clientX+16))+'px';ghost.style.top=Math.min(innerHeight-84,e.clientY+18)+'px';
-  $('mode-hint').hidden=false;$('mode-hint').textContent=intent&&!intent.invalid?'橙色条示意插入位置 · 松手自动排版，Esc 取消':'移动预览 · '+description;
+  $('mode-hint').hidden=false;$('mode-hint').textContent=intent&&!intent.invalid?description+' · 松手确认，Esc 取消':'移动预览 · '+description;
   if(!fromPan&&!raf){previousTime=performance.now();raf=requestAnimationFrame(tick);}
  }
  function tick(time){raf=0;const p=state.pointer;if(!lastEvent||!p||active!==p||p.mode!=='node'||!p.moved)return;
