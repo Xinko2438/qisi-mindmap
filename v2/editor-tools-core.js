@@ -21,8 +21,22 @@ function install(C,V,G,R){
  const normalize=V.normalizeAppearance;
  V.normalizeAppearance=function(raw){
   const out=normalize(raw);if(!raw)return out;
+  if(raw.fontFamily!==undefined){if(!['auto',...Object.keys(V.FONTS)].includes(raw.fontFamily))throw Error('不支持的默认字体。');if(raw.fontFamily!=='auto')out.fontFamily=raw.fontFamily;}
   if(raw.layoutMode!==undefined){if(!LAYOUTS.some(x=>x[0]===raw.layoutMode))throw Error('不支持的扩展布局。');out.layoutMode=raw.layoutMode;}
   if(raw.pathMode!==undefined){if(raw.pathMode!=='orthogonal')throw Error('不支持的扩展路径。');out.pathMode=raw.pathMode;}
+  return out;
+ };
+ const baseVisualStyle=V.style;
+ V.style=function(m,n,d,branch){
+  const out=baseVisualStyle(m,n,d,branch);
+  if(!n||(n.fontFamily&&n.fontFamily!=='auto'))return out;
+  let inherited='';
+  if(m&&m.nodes&&n.id){
+   let p=C.parentOf(m,n.id);
+   while(p){if(p.fontFamily&&p.fontFamily!=='auto'&&V.FONTS[p.fontFamily]){inherited=p.fontFamily;break;}p=C.parentOf(m,p.id);}
+  }
+  if(!inherited&&m&&m.appearance&&m.appearance.fontFamily&&m.appearance.fontFamily!=='auto'&&V.FONTS[m.appearance.fontFamily])inherited=m.appearance.fontFamily;
+  if(inherited){out.family=inherited;out.stack=V.FONTS[inherited];}
   return out;
  };
  const nodeExtras=V.validateNodeExtras;
@@ -35,11 +49,11 @@ function install(C,V,G,R){
  };
  // Relationship labels share the added font families and text styling.
  const rStyle=R.style,rExtras=R.extras,rGeo=R.geometry,rLabelStyle=R.labelStyle,rLabel=R.labelMarkup,rMarkup=R.markup,rBounds=R.bounds;
- function safeStyle(raw={}){return {...raw,...(fonts[raw.labelFontFamily]?{labelFontFamily:'system'}:{})};}
+ function safeStyle(raw={}){if(!raw||typeof raw!=='object'||Array.isArray(raw))return raw;return {...raw,...(fonts[raw.labelFontFamily]?{labelFontFamily:'system'}:{})};}
  R.style=function(raw={}){const out=rStyle(safeStyle(raw));if(fonts[raw.labelFontFamily])out.labelFontFamily=raw.labelFontFamily;for(const k of ['labelItalic','labelUnderline'])if(raw[k]!==undefined){if(typeof raw[k]!=='boolean')throw Error('关系文字样式无效。');if(raw[k])out[k]=true;}return out;};
  R.extras=function(r){const out=rExtras({...r,...(r.style?{style:safeStyle(r.style)}:{})});if(r.style)out.style=R.style(r.style);return out;};
  R.geometry=function(r,a,b){const g=rGeo({...r,style:safeStyle(r.style)},a,b);g.style=R.style(r.style);return g;};
- R.labelStyle=function(raw={}){const out=rLabelStyle(safeStyle(raw));if(fonts[raw.labelFontFamily]){out.family=raw.labelFontFamily;out.stack=fonts[raw.labelFontFamily];}return out;};
+ R.labelStyle=function(raw={}){const out=rLabelStyle(safeStyle(raw));if(fonts[raw?.labelFontFamily]){out.family=raw.labelFontFamily;out.stack=fonts[raw.labelFontFamily];}out.italic=!!raw?.labelItalic;out.underline=!!raw?.labelUnderline;return out;};
  function labelHTML(html,raw={}){return html.replace(/<text\b[^>]*class="relation-label"[^>]*>/g,tag=>tag.replace(/font-family="[^"]*"/,'font-family="'+C.esc(R.labelStyle(raw).stack)+'"').replace('<text','<text font-style="'+(raw.labelItalic?'italic':'normal')+'" text-decoration="'+(raw.labelUnderline?'underline':'none')+'"'));}
  R.labelMarkup=function(r,g,o){return labelHTML(rLabel({...r,style:safeStyle(r.style)},{...g,style:safeStyle(g.style)},o),r.style||g.style);};
  R.markup=function(r,g,o){return labelHTML(rMarkup({...r,style:safeStyle(r.style)},{...g,style:safeStyle(g.style)},o),r.style||g.style);};
@@ -47,7 +61,9 @@ function install(C,V,G,R){
  const nodeHTML=G.nodeMarkup,svg=G.svgDocument;
  function decorate(html,n){if(!n)return html;const attrs=' font-style="'+(n.fontItalic?'italic':'normal')+'" text-decoration="'+(n.fontUnderline?'underline':'none')+'"';return html.replace('<g class="node-inline-title"','<g class="node-inline-title"'+attrs).replace(/<text\b([^>]*class="(?:node-title|inline-text)[^"]*"[^>]*)>/g,'<text$1'+attrs+'>');}
  G.nodeMarkup=function(m,b,o){return decorate(nodeHTML(m,b,o),m.nodes[b.id]);};
- G.svgDocument=function(m,l,show){let result=svg(m,l,show);for(const b of l.nodes){const original=nodeHTML(m,b,{controls:false});result=result.replace(original,decorate(original,m.nodes[b.id]));}return result;};
+ G.svgDocument=function(m,l,show){let result=svg(m,l,show);for(const b of l.nodes){const original=nodeHTML(m,b,{controls:false});result=result.replace(original,()=>decorate(original,m.nodes[b.id]));}return result;};
+ const move=C.moveNode;
+ C.moveNode=function(m,id,parent,index){const ret=move(m,id,parent,index);for(const n of Object.values(m.nodes))if(n.summaryOf){const desc=new Set(C.descendants(m,n.id));n.summaryOf=n.summaryOf.filter(k=>m.nodes[k]&&!desc.has(k));if(!n.summaryOf.length){delete n.summaryOf;delete n.summaryOffset;}}return ret;};
  const remove=C.removeNode;
  C.removeNode=function(m,id){const ret=remove(m,id);for(const n of Object.values(m.nodes))if(n.summaryOf){n.summaryOf=n.summaryOf.filter(id=>m.nodes[id]);if(!n.summaryOf.length){delete n.summaryOf;delete n.summaryOffset;}}return ret;};
  const paste=C.pasteSubtree;

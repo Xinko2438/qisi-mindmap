@@ -216,7 +216,7 @@ function suffix(node,text){
  if(next.textRuns)node.textRuns=next.textRuns;else delete node.textRuns;
  return node;
 }
-function plainTitle(node,text){return ensureBase().plainTitle(node,text);}
+function plainTitle(node,text){const out=ensureBase().plainTitle(node,text);delete node.textRuns;return out;}
 
 /* ---------- effective styles ---------- */
 /* Internal, measure-oriented shape used by layout: stack/size/weight/italic/underline/text. */
@@ -300,11 +300,11 @@ function markup(content,style,boxWidth){
  for(const l of content.lines)for(const p of l.parts){
   const x=shift+l.x+p.x;
   if(p.kind==='image'){
-   html+='<image class="node-inline-image" data-inline-id="'+E(p.id)+'" x="'+x+'" y="'+(l.y+(l.h-p.h)/2)+'" width="'+p.w+'" height="'+p.h+'" href="'+E(p.src)+'" preserveAspectRatio="xMidYMid meet"><title>'+E(p.alt)+'</title></image>';
+   html+='<image class="node-inline-image" data-inline-id="'+E(p.id)+'" pointer-events="all" x="'+x+'" y="'+(l.y+(l.h-p.h)/2)+'" width="'+p.w+'" height="'+p.h+'" href="'+E(p.src)+'" preserveAspectRatio="xMidYMid meet"><title>'+E(p.alt)+'</title></image>';
    continue;
   }
-  const size=p.size===undefined?content.size:p.size,stack=p.stack===undefined?style.stack:p.stack,weight=p.weight===undefined?style.weight:p.weight,color=p.color===undefined?style.text:p.color;
-  html+='<text class="node-run" x="'+x+'" y="'+(l.y+(l.h-size)/2+size*.82)+'" font-family="'+E(stack)+'" font-size="'+size+'" font-weight="'+weight+'" font-style="'+(p.italic?'italic':'normal')+'" text-decoration="'+(p.underline?'underline':'none')+'" fill="'+E(color)+'" xml:space="preserve">'+E(p.glyph)+'</text>';
+  const size=p.size===undefined?content.size:p.size,stack=p.stack===undefined?style.stack:p.stack,weight=p.weight===undefined?style.weight:p.weight,color=p.color===undefined?style.text:p.color,fill=color==='transparent'?'none':color;
+  html+='<text class="node-run" x="'+x+'" y="'+(l.y+(l.h-size)/2+size*.82)+'" font-family="'+E(stack)+'" font-size="'+size+'" font-weight="'+weight+'" font-style="'+(p.italic?'italic':'normal')+'" text-decoration="'+(p.underline?'underline':'none')+'" fill="'+E(fill)+'" xml:space="preserve">'+E(p.glyph)+'</text>';
  }
  return html+'</g>';
 }
@@ -355,7 +355,7 @@ function install(refs){
    for(const bx of (l&&l.nodes)||[]){
     const node=m.nodes[bx.id];
     if(!isRich(node))continue;
-    const decorated=G.nodeMarkup(m,bx,{controls:false});
+    const decorated=b.nodeMarkup(m,bx,{controls:false});
     const stripped=stripGroupEmphasis(decorated);
     if(stripped!==decorated&&out.indexOf(decorated)>=0)out=out.replace(decorated,()=>stripped);
    }

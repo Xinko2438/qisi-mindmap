@@ -35,7 +35,7 @@ function library(maps){if(!Array.isArray(maps))maps=[maps];return C.validateLibr
 function instantiate(template,title){
  const source=template.spec?fromSpec(C.clone(template.spec)):C.validateMap(template.map);
  const m=C.clone(source),ids=Object.fromEntries(Object.keys(source.nodes).map(id=>[id,C.uid()]));m.id=C.uid('map');m.rootId=ids[source.rootId];m.nodes={};
- for(const n of Object.values(source.nodes)){const copy=C.clone(n);copy.id=ids[n.id];copy.children=n.children.map(id=>ids[id]);m.nodes[copy.id]=copy;}
+ for(const n of Object.values(source.nodes)){const copy=C.clone(n);copy.id=ids[n.id];copy.children=n.children.map(id=>ids[id]);if(Array.isArray(copy.summaryOf)){copy.summaryOf=copy.summaryOf.map(id=>ids[id]).filter(Boolean);if(!copy.summaryOf.length){delete copy.summaryOf;delete copy.summaryOffset;}}m.nodes[copy.id]=copy;}
  m.roots=C.rootIds(source).map(id=>ids[id]);m.rootPositions=Object.fromEntries(C.rootIds(source).map(id=>[ids[id],C.rootPoint(source,id)]));
  m.relations=source.relations.map(r=>({...r,id:C.uid('rel'),from:ids[r.from],to:ids[r.to]}));
  if(title!==undefined)C.assignTitle(m.nodes[m.rootId],title);m.title=C.label(m.nodes[m.rootId],'未命名导图');m.view={x:0,y:0,k:1};m.updatedAt=new Date().toISOString();

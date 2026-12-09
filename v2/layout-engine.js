@@ -26,7 +26,7 @@ function install(C,V,G){
   else if(mode.startsWith('directory-'))directory(rootId,mode.endsWith('left')?-1:1,ox,oy);
   else if(mode==='timeline-h'||mode.startsWith('fishbone-')){
    const fish=mode.startsWith('fishbone-'),sign=mode.endsWith('left')?-1:1;root.x=-root.w/2;root.y=-root.h/2;let cursor=root.w/2+hg+50;
-   children(rootId).forEach((id,i)=>{const axis=i%2?'up':'down',group=org(id,axis),r=l.byId[id],b=bounds(group);const center=cursor+(cx(r)-b.x),branchY=fish?(i%2?-1:1)*(100+root.h/2):0;move(group,center-cx(r),branchY-cy(r));r.qisiAxis=fish?'fishbone':'spine-h';r.qisiSpine=fish?[{x:root.w/2,y:0},{x:cx(r)-45,y:0},{x:cx(r),y:branchY-(branchY>0?r.h/2:-r.h/2)}]:[{x:root.w/2,y:0},{x:r.x,y:0}];cursor+=b.w+hg+50;});
+   children(rootId).forEach((id,i)=>{const axis=i%2?'up':'down',group=org(id,axis),r=l.byId[id],b=bounds(group);const center=cursor+(cx(r)-b.x),branchY=fish?(i%2?-1:1)*Math.max(100+root.h/2,r.h/2+root.h/2+vg+28):0;move(group,center-cx(r),branchY-cy(r));r.qisiAxis=fish?'fishbone':'spine-h';r.qisiSpine=fish?[{x:root.w/2,y:0},{x:cx(r)-45,y:0},{x:cx(r),y:branchY-(branchY>0?r.h/2:-r.h/2)}]:[{x:root.w/2,y:0},{x:r.x,y:0}];cursor+=b.w+hg+50;});
    if(sign<0)for(const b of all){b.x=-b.x-b.w;b.side='left';if(b.qisiSpine)b.qisiSpine=b.qisiSpine.map(p=>({x:-p.x,y:p.y}));}
    move(all,ox,oy);
   }else if(mode==='timeline-v'){
@@ -56,8 +56,9 @@ function install(C,V,G){
    const refs=n.summaryOf.filter(id=>id!==n.id&&l.byId[id]);const group=C.descendants(m,n.id).map(k=>l.byId[k]).filter(Boolean);
    if(!refs.length){for(const b of group)hidden.add(b.id);continue;}
    const sourceIds=new Set();for(const id of refs)for(const k of C.descendants(m,id))if(l.byId[k]&&!group.some(b=>b.id===k))sourceIds.add(k);
-   const source=[...sourceIds].map(id=>l.byId[id]),rect=bounds(source),axis=l.byId[refs[0]].qisiAxis||l.byId[refs[0]].side||'right',vertical=axis==='down'||axis==='up';
-   const negative=axis==='up'||axis.includes('left'),sgn=negative?-1:1,offset=n.summaryOffset||{x:0,y:0};let targetX,targetY,points;
+   if(!sourceIds.size){for(const b of group)hidden.add(b.id);continue;}
+   const source=[...sourceIds].map(id=>l.byId[id]),rect=bounds(source),refBox=l.byId[refs[0]],rootBox=l.byId[C.rootOf(m,refs[0])],axis=refBox.qisiAxis||refBox.side||'right',vertical=axis==='down'||axis==='up';
+   const negative=axis==='up'||axis.includes('left')||refBox.side==='left'||(rootBox&&cx(refBox)<cx(rootBox)&&!vertical),sgn=negative?-1:1,offset=n.summaryOffset||{x:0,y:0};let targetX,targetY,points;
    if(vertical){const y=(negative?rect.y:rect.y+rect.h)+sgn*24;targetX=rect.x+rect.w/2;targetY=y+sgn*(38+box.h/2);points=[{x:rect.x,y:y-sgn*9},{x:rect.x,y},{x:rect.x+rect.w,y},{x:rect.x+rect.w,y:y-sgn*9}];}
    else{const x=(negative?rect.x:rect.x+rect.w)+sgn*24;targetX=x+sgn*(38+box.w/2);targetY=rect.y+rect.h/2;points=[{x:x-sgn*9,y:rect.y},{x,y:rect.y},{x,y:rect.y+rect.h},{x:x-sgn*9,y:rect.y+rect.h}];}
    move(group,targetX+offset.x-cx(box),targetY+offset.y-cy(box));box.qisiSummary={points,vertical,sgn,refs};box.qisiAxis=vertical?(negative?'up':'down'):(negative?'left':'right');
@@ -93,11 +94,11 @@ function install(C,V,G){
  function bracket(m,b){const s=b.qisiSummary;if(!s)return '';const p=s.points,c=s.vertical?{x:(p[1].x+p[2].x)/2,y:p[1].y}:{x:p[1].x,y:(p[1].y+p[2].y)/2},end=s.vertical?{x:cx(b),y:s.sgn>0?b.y:b.y+b.h}:{x:s.sgn>0?b.x:b.x+b.w,y:cy(b)},v=V.normalizeAppearance(m.appearance),color=m.nodes[b.id].color||'#909090';return '<g class="summary-bracket" data-summary="'+C.esc(b.id)+'" fill="none" stroke="'+color+'" stroke-width="'+v.lineWidth+'" opacity="'+v.lineOpacity+'" pointer-events="none"><path d="'+p.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ')+'"/><path d="M'+c.x+','+c.y+' L'+end.x+','+end.y+'"/></g>';}
  function sharp(html,m){return m.appearance?.pathMode==='orthogonal'?html.replace(/<path data-edge-to="[^"]+"[^>]*>/g,tag=>tag.replace('stroke-linejoin:round','stroke-linejoin:miter')):html;}
  G.edgeMarkup=function(m,a,b){return b.qisiSummary?bracket(m,b):sharp(edge(m,a,b),m);};
- G.svgDocument=function(m,l,show){const summaries=l.nodes.filter(b=>b.qisiSummary);return sharp(exportSVG(m,{...l,edges:l.edges.filter(e=>!l.byId[e.to]?.qisiSummary)},show),m).replace('</svg>',summaries.map(b=>bracket(m,b)).join('')+'</svg>');};
+ G.svgDocument=function(m,l,show){const summaries=l.nodes.filter(b=>b.qisiSummary);const out=sharp(exportSVG(m,{...l,edges:l.edges.filter(e=>!l.byId[e.to]?.qisiSummary)},show),m);if(!summaries.length)return out;const brackets=summaries.map(b=>bracket(m,b)).join('');const firstNode=out.indexOf('<g data-id="');return firstNode>=0?out.slice(0,firstNode)+brackets+out.slice(firstNode):out.replace('</svg>',brackets+'</svg>');};
  const rootPoint=C.setRootPoint,apply=C.applyMoveIntent;
- C.setRootPoint=function(m,id,p){const n=m.nodes[id];if(n?.summaryOf){const b=C.layout(m).byId[id];if(b){const offset=n.summaryOffset||{x:0,y:0};n.summaryOffset={x:offset.x+p.x-cx(b),y:offset.y+p.y-cy(b)};}}return rootPoint(m,id,p);};
- C.applyMoveIntent=function(m,id,intent){if(intent?.kind==='root-position'&&m.nodes[id]?.summaryOf){C.setRootPoint(m,id,intent.point);return id;}const result=apply(m,id,intent);if(m.nodes[id]?.summaryOf&&!C.isRoot(m,id)){delete m.nodes[id].summaryOf;delete m.nodes[id].summaryOffset;}return result;};
- C.previewMove=function(m,id,intent,options={}){const copy=C.clone(m);C.applyMoveIntent(copy,id,intent);const valid=C.validateMap(copy),proposed=C.layout(valid,options);return{map:valid,layout:proposed,moved:proposed.byId[id],parentId:C.parentOf(valid,id)?.id||null};};
+ C.setRootPoint=function(m,id,p,options={}){const n=m.nodes[id];if(n?.summaryOf){const b=C.layout(m,options).byId[id];if(b){const offset=n.summaryOffset||{x:0,y:0};n.summaryOffset={x:offset.x+p.x-cx(b),y:offset.y+p.y-cy(b)};}}return rootPoint(m,id,p);};
+ C.applyMoveIntent=function(m,id,intent,options={}){if(intent?.kind==='root-position'&&m.nodes[id]?.summaryOf){C.setRootPoint(m,id,intent.point,options);return id;}const result=apply(m,id,intent);if(m.nodes[id]?.summaryOf&&!C.isRoot(m,id)){delete m.nodes[id].summaryOf;delete m.nodes[id].summaryOffset;}return result;};
+ C.previewMove=function(m,id,intent,options={}){const copy=C.clone(m);C.applyMoveIntent(copy,id,intent,options);const valid=C.validateMap(copy),proposed=C.layout(valid,options);return{map:valid,layout:proposed,moved:proposed.byId[id],parentId:C.parentOf(valid,id)?.id||null};};
  C.__qisiLayouts=true;
 }
 const api={install,bounds,overlaps};if(typeof module!=='undefined'&&module.exports)module.exports=api;else{global.QisiLayouts=api;install(global.ZCore,global.ZVisual,global.ZGraphics);}

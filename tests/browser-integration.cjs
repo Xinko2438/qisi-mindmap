@@ -127,4 +127,220 @@ await run('Tab退出编辑后回到画布，继续Tab新建子节点',async p=>{
  assert.equal(await canvasFocus.evaluate(el=>getComputedStyle(el).outlineOffset),'-2px','focus ring should sit inside the canvas');
  assert.ok((await p.locator('style#qisi-v2-theme').innerText()).includes(':focus-visible{outline:2px solid #666666;outline-offset:-2px}'));
 });
+await run('默认字体原位编辑与画布字体及颜色一致',async p=>{
+ await load(p);
+ const captureEditing=()=>p.evaluate(()=>{
+  const editor=document.getElementById('inline-editor');
+  const span=editor.querySelector('.qisi-run');
+  const cs=getComputedStyle(editor),scs=span?getComputedStyle(span):cs;
+  return {
+   id:Zhijian.getState().selectedId,
+   editorFont:cs.fontFamily,
+   spanFont:scs.fontFamily,
+   editorColor:cs.color,
+   spanColor:scs.color
+  };
+ });
+ const captureRendered=id=>p.evaluate(nodeId=>{
+  const text=document.querySelector('.map-node[data-id="'+nodeId+'"] .node-title');
+  const cs=getComputedStyle(text);
+  return {
+   attrFamily:text.getAttribute('font-family'),
+   attrFill:text.getAttribute('fill'),
+   computedFont:cs.fontFamily,
+   computedFill:cs.fill
+  };
+ },id);
+ await p.locator('.map-node[data-id="qisi-root"]').click();
+ await p.locator('#canvas').press('Tab');
+ const inheritedRoot=await captureEditing();
+ await p.locator('#inline-editor').press('Escape');
+ assert.equal(inheritedRoot.editorFont,await p.evaluate(()=>getComputedStyle(document.querySelector('.map-node[data-id="qisi-root"] .node-title')).fontFamily));
+
+ await p.locator('#canvas').press('Control+k');
+ await p.locator('#command-input').fill('新建空白导图');
+ await p.locator('#command-input').press('Enter');
+ await p.locator('#prompt-input').fill('RD默认继承测试图');
+ await p.locator('#modal-actions button.primary').click();
+
+ const pickVisual=async(field,value)=>{
+  const t=p.locator('[data-picker-field="'+field+'"]');
+  if(await t.getAttribute('aria-expanded')!=='true')await t.click();
+  await p.locator('.visual-choice[data-choice-field="'+field+'"][data-choice-value="'+value+'"]').click();
+ };
+ const hasTab=async sel=>await p.locator(sel).count()>0&&await p.locator(sel).isVisible();
+ await p.locator('.map-node').first().click();
+ await p.locator('#canvas').press('Tab');
+ const l1Edit=await captureEditing();
+ await p.locator('#inline-editor').fill('默认字体一级');
+ await p.locator('#inline-editor').press('Enter');
+ const l1Rendered=await captureRendered(l1Edit.id);
+ assert.equal(l1Rendered.attrFamily,await p.evaluate(()=>ZVisual.FONTS.serif));
+ assert.equal(l1Edit.editorFont,l1Rendered.computedFont);
+ assert.equal(l1Edit.spanFont,l1Rendered.computedFont);
+ assert.equal(l1Edit.editorColor,l1Rendered.computedFill);
+ assert.equal(l1Edit.spanColor,l1Rendered.computedFill);
+
+ await p.locator('#canvas').press('Tab');
+ const l2Edit=await captureEditing();
+ await p.locator('#inline-editor').fill('默认字体二级');
+ await p.locator('#inline-editor').press('Enter');
+ const l2Rendered=await captureRendered(l2Edit.id);
+ assert.equal(l2Rendered.attrFamily,await p.evaluate(()=>ZVisual.FONTS.sans));
+ assert.equal(l2Edit.editorFont,l2Rendered.computedFont);
+ assert.equal(l2Edit.spanFont,l2Rendered.computedFont);
+ assert.equal(l2Edit.editorColor,l2Rendered.computedFill);
+ assert.equal(l2Edit.spanColor,l2Rendered.computedFill);
+
+ // Ancestor system-font inheritance to child and grandchild.
+ const insKey=await p.evaluate(()=>window.QisiApp?'b':'a');
+ await p.locator('.map-node[data-id="'+l1Edit.id+'"]').click();
+ await p.locator('#canvas').press(insKey);
+ if(await hasTab('#appearance-node-tab'))await p.locator('#appearance-node-tab').click();
+ else if(await hasTab('[data-inspector-tab="properties"]'))await p.locator('[data-inspector-tab="properties"]').click();
+ if(await p.locator('[data-picker-field="node:fontFamily"]').count())await pickVisual('node:fontFamily','system');
+ else await p.locator('select[data-appearance="node:fontFamily"]').selectOption('system');
+ if(await p.locator('#inspector-toggle').isVisible())await p.locator('#inspector-toggle').click();
+ else await p.locator('#appearance-close').click();
+ await p.locator('.map-node[data-id="'+l1Edit.id+'"]').click();
+ await p.locator('#canvas').press('Tab');
+ const sysChild=await captureEditing();
+ await p.locator('#inline-editor').fill('系统继承子');
+ await p.locator('#inline-editor').press('Enter');
+ assert.equal((await captureRendered(sysChild.id)).attrFamily,await p.evaluate(()=>ZVisual.FONTS.system));
+ await p.locator('#canvas').press('Tab');
+ const sysGrand=await captureEditing();
+ await p.locator('#inline-editor').fill('系统继承孙');
+ await p.locator('#inline-editor').press('Enter');
+ assert.equal((await captureRendered(sysGrand.id)).attrFamily,await p.evaluate(()=>ZVisual.FONTS.system));
+
+ // Map-scope font/shape inheritance to child, new root and summary.
+ await p.locator('#canvas').press('1');
+ await p.locator('.map-node').first().click();
+ await p.locator('#canvas').press(insKey);
+ if(await hasTab('#appearance-node-tab'))await p.locator('#appearance-node-tab').click();
+ else if(await hasTab('[data-inspector-tab="properties"]'))await p.locator('[data-inspector-tab="properties"]').click();
+ await p.locator('#appearance-scope').selectOption('map');
+ if(await p.locator('[data-picker-field="node:fontFamily"]').count()){
+  await pickVisual('node:fontFamily','mono');
+  await pickVisual('node:shape','pill');
+ }else{
+  await p.locator('select[data-appearance="node:fontFamily"]').selectOption('mono');
+  await p.locator('select[data-appearance="node:shape"]').selectOption('pill');
+ }
+ if(await p.locator('#inspector-toggle').isVisible())await p.locator('#inspector-toggle').click();
+ else await p.locator('#appearance-close').click();
+ await p.locator('.map-node').first().click();
+ await p.locator('#canvas').press('Tab');
+ await p.locator('#inline-editor').fill('全图子');
+ await p.locator('#inline-editor').press('Enter');
+ await p.locator('#canvas').press('Control+Enter');
+ await p.locator('#inline-editor').fill('全图根');
+ await p.locator('#inline-editor').press('Enter');
+ await p.locator('#canvas').press('1');
+ await p.locator('.map-node[data-id="'+l1Edit.id+'"]').click();
+ await p.locator('#canvas').press('Control+g');
+ await p.locator('#inline-editor').fill('全图概要');
+ await p.locator('#inline-editor').press('Enter');
+ const mapScopeRes=await p.evaluate(()=>{
+  const doc=Zhijian.getDocument(),m=doc.maps.find(x=>x.id===doc.activeId),l=ZCore.layout(m);
+  const pick=t=>{const n=Object.values(m.nodes).find(x=>x.title===t);return {style:ZVisual.style(m,n,l.byId[n.id].d,l.byId[n.id].color),shape:l.byId[n.id].shape};};
+  return {a:m.appearance,c:pick('全图子'),r:pick('全图根'),s:pick('全图概要'),mono:ZVisual.FONTS.mono};
+ });
+ assert.equal(mapScopeRes.a.fontFamily,'mono');
+ assert.equal(mapScopeRes.a.nodeShape,'pill');
+ for(const x of [mapScopeRes.c,mapScopeRes.r,mapScopeRes.s]){assert.equal(x.style.stack,mapScopeRes.mono);assert.equal(x.shape,'pill');}
+
+ // IME pending bold + non-overwrite caret & $& SVG export.
+ await p.locator('#canvas').press('1');
+ await p.locator('.map-node').first().click();
+ await p.locator('#canvas').press('Tab');
+ await p.locator('#inline-editor').fill('前');
+ await p.evaluate(()=>{
+  const ed=document.getElementById('inline-editor'),tn=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT).nextNode();
+  const r=document.createRange();r.setStart(tn,1);r.setEnd(tn,1);const s=getSelection();s.removeAllRanges();s.addRange(r);
+ });
+ await p.locator('#qisi-run-toolbar [data-rich="bold"]').click();
+ await p.evaluate(()=>{
+  const ed=document.getElementById('inline-editor');
+  ed.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true,data:''}));
+  const tn=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT).nextNode();
+  tn.insertData(tn.length,'中');
+  const r=document.createRange();r.setStart(tn,tn.length);r.setEnd(tn,tn.length);const s=getSelection();s.removeAllRanges();s.addRange(r);
+  ed.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'中'}));
+ });
+ await p.waitForTimeout(60);
+ await p.locator('#inline-editor').press('Enter');
+ const imeId=await p.evaluate(()=>Zhijian.getState().selectedId);
+ const imeCheck=await p.evaluate(id=>{const d=Zhijian.getDocument(),m=d.maps.find(x=>x.id===d.activeId);return m.nodes[id];},imeId);
+ assert.equal(imeCheck.title,'前中');
+ assert.ok(imeCheck.textRuns?.some(r=>r.start===1&&r.end===2&&r.style.fontWeight===600));
+
+ await p.locator('#canvas').press('1');
+ await p.locator('.map-node').first().click();
+ await p.locator('#canvas').press('Tab');
+ await p.locator('#inline-editor').fill('A $& $$ B');
+ await p.locator('#inline-editor').press('Enter');
+ const symId=await p.evaluate(()=>Zhijian.getState().selectedId);
+ const svgCheck=await p.evaluate(id=>{
+  const d=Zhijian.getDocument(),m=d.maps.find(x=>x.id===d.activeId),svg=ZGraphics.svgDocument(m,ZCore.layout(m),true);
+  const parsed=new DOMParser().parseFromString(svg,'image/svg+xml');
+  return {count:svg.split('data-id="'+id+'"').length-1,err:!!parsed.querySelector('parsererror'),ok:svg.includes('$&amp; $$')};
+ },symId);
+ assert.equal(svgCheck.count,1);assert.equal(svgCheck.err,false);assert.equal(svgCheck.ok,true);
+
+ // Summary drag exact delta, Ctrl+K lowercase/arrow, inspector collapse, relation isolation & italic.
+ await p.locator('#canvas').press('1');
+ const sumDrag=await p.evaluate(()=>{const d=Zhijian.getDocument(),m=d.maps.find(x=>x.id===d.activeId);return Object.values(m.nodes).find(n=>n.title==='全图概要')?.id;});
+ const sB=await p.locator('.map-node[data-id="'+sumDrag+'"]').boundingBox();
+ await p.mouse.move(sB.x+sB.width/2,sB.y+sB.height/2);
+ await p.mouse.down();
+ await p.mouse.move(sB.x+sB.width/2+70,sB.y+sB.height/2+35,{steps:5});
+ await p.mouse.up();
+ const sA=await p.locator('.map-node[data-id="'+sumDrag+'"]').boundingBox();
+ assert.ok(Math.abs((sA.x-sB.x)-70)<12&&Math.abs((sA.y-sB.y)-35)<12);
+
+ await p.locator('#canvas').press('Control+k');
+ await p.locator('#command-input').fill('json');
+ assert.ok(await p.locator('#command-results [role="option"]').count()>=1);
+ await p.locator('#command-input').fill('');
+ const hIdx=await p.evaluate(()=>[...document.querySelectorAll('#command-results [role="option"] strong')].findIndex(el=>el.textContent==='使用帮助'));
+ assert.ok(hIdx>=24);
+ for(let i=0;i<hIdx;i++)await p.locator('#command-input').press('ArrowDown');
+ await p.locator('#command-input').press('Enter');
+ assert.equal(await p.locator('#modal-title').textContent(),'使用与数据安全');
+ await p.locator('#modal-close').click();
+
+ await p.locator('#canvas').press('1');
+ await p.locator('.map-node').first().click();
+ await p.locator('#canvas').press(insKey);
+ if(await p.locator('[data-inspector-tab="notes"]').isVisible()){
+  await p.locator('[data-inspector-tab="notes"]').click();
+  await p.locator('#inspector-toggle').click();
+  await p.waitForTimeout(220);
+  assert.equal(await p.evaluate(()=>document.getElementById('detail-panel').hidden),true);
+ }else await p.locator('#appearance-close').click();
+
+ await p.locator('#canvas').press('1');
+ await p.locator('.map-node[data-id="'+l1Edit.id+'"]').click();
+ await p.locator('#canvas').press('r');
+ await p.locator('.map-node').first().click();
+ const relId=await p.evaluate(()=>Zhijian.getState().relationId);
+ assert.ok(relId);
+ const nBefore=await p.evaluate(()=>{const d=Zhijian.getDocument();return Object.keys(d.maps.find(x=>x.id===d.activeId).nodes).length;});
+ await p.locator('#canvas').press('Tab');
+ await p.locator('#canvas').press('Control+d');
+ const nAfter=await p.evaluate(()=>{const d=Zhijian.getDocument();return Object.keys(d.maps.find(x=>x.id===d.activeId).nodes).length;});
+ assert.equal(nAfter,nBefore);
+ await p.locator('#canvas').press('F2');
+ await p.locator('#relation-label-editor').fill('RD关系');
+ await p.locator('#relation-label-editor').press('Control+i');
+ await p.locator('#relation-label-editor').press('Control+u');
+ await p.locator('#relation-label-editor').press('Enter');
+ const relSvg=await p.evaluate(id=>{const d=Zhijian.getDocument(),m=d.maps.find(x=>x.id===d.activeId),g=ZGraphics.svgDocument(m,ZCore.layout(m),true);return {r:m.relations.find(x=>x.id===id),hasI:g.includes('font-style="italic"'),hasU:g.includes('text-decoration="underline"')};},relId);
+ assert.equal(relSvg.r.style.labelItalic,true);
+ assert.equal(relSvg.r.style.labelUnderline,true);
+ assert.equal(relSvg.hasI,true);
+ assert.equal(relSvg.hasU,true);
+});
 await browser.close();let hash=crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');console.log(JSON.stringify({sha256:hash,results,network,errors},null,2));clean();if(results.some(x=>x.status==='fail')||network.length||errors.length)process.exitCode=1;})().catch(async e=>{console.error(e);if(browser)await browser.close();process.exitCode=1});

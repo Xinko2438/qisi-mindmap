@@ -14,6 +14,7 @@ function normalizeAppearance(raw){
  for(const k of ['background','patternColor','lineColor'])if(own(raw,k)){if(!color(raw[k],k==='lineColor'))throw Error('外观颜色必须是 #RRGGBB。');out[k]=raw[k];}
  const enums={pattern:['none','dots','grid'],lineStyle:['curve','elbow','straight'],lineDash:['solid','dashed','dotted','longdash','dashdot'],nodeShape:SHAPES};
  for(const [k,values]of Object.entries(enums))if(own(raw,k)){if(!values.includes(raw[k]))throw Error('不支持的外观样式：'+k);out[k]=raw[k];}
+ if(own(raw,'fontFamily')){if(!['auto',...Object.keys(FONTS)].includes(raw.fontFamily))throw Error('不支持的默认字体。');if(raw.fontFamily!=='auto')out.fontFamily=raw.fontFamily;}
  for(const [k,min,max]of [['lineWidth',.5,5],['lineOpacity',.15,1],['horizontalGap',20,180],['verticalGap',8,100]])if(own(raw,k)){if(!Number.isFinite(raw[k])||raw[k]<min||raw[k]>max)throw Error('连线数值超过范围：'+k);out[k]=Math.round(raw[k]*100)/100;}
  return out;
 }
@@ -26,7 +27,7 @@ function validateNodeExtras(n,out){
  return out;
 }
 function style(m,n,d,branch='#6489b9'){
- const a=normalizeAppearance(m.appearance),family=n.fontFamily&&n.fontFamily!=='auto'?n.fontFamily:(d<=1?'serif':'sans');
+ const a=normalizeAppearance(m.appearance),family=n.fontFamily&&n.fontFamily!=='auto'?n.fontFamily:(a.fontFamily&&a.fontFamily!=='auto'?a.fontFamily:(d<=1?'serif':'sans'));
  const shape=n.shape&&n.shape!=='auto'?n.shape:(a.nodeShape==='auto'?'rounded':a.nodeShape);
  return {size:n.fontSize||(d===0?22:d===1?16:d===2?15:14),family,stack:FONTS[family],weight:n.fontWeight||400,
  text:n.textColor||'#333333',fill:n.fillColor||(shape==='underline'||shape==='none'?'transparent':'#ffffff'),

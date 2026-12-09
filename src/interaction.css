@@ -1,6 +1,6 @@
 /* Settings show examples; the map is the large preview. */
 .node-width-grip{fill:#f9fbfd;stroke:#9ab2cb;stroke-width:1;cursor:ew-resize;touch-action:none;opacity:.75}.node-width-grip:hover,.node-width-grip:focus{fill:#dce9f6;stroke:#668fb9;opacity:1;outline:none}
-.map-node.editing-proxy>.node-box,.map-node.editing-proxy>.selection-halo,.map-node.editing-proxy>.node-underline,.map-node.editing-proxy>.node-title,.map-node.editing-proxy>.node-inline-title{visibility:hidden}
+.map-node.editing-proxy>.node-box,.map-node.editing-proxy>.selection-halo,.map-node.editing-proxy>.node-underline,.map-node.editing-proxy .node-title,.map-node.editing-proxy .node-inline-title{visibility:hidden}
 #inline-editor.rich-node-editor{min-width:80px;min-height:40px;max-width:none!important;transform-origin:top left;border-width:1px;box-shadow:0 0 0 1px #9fb4cd22;transition:none}
 #inline-editor img::selection{background:transparent}.rich-node-editor img{vertical-align:middle}
 #inspector-dock .visual-setting-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:10px 0;position:relative}

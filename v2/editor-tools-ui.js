@@ -5,7 +5,7 @@ const C=ZCore,V=ZVisual,R=ZRelations,config=QisiEditorTools,$=id=>document.getEl
 const hiddenLayoutChoices=new Set(['timeline-h','directory-left','directory-right']);
 let api,appearance,inspector,workspace,queued=false,styleClipboard=null;
 const COMMANDS=[['qisi-bold','加粗 / 取消加粗','Ctrl B'],['qisi-italic','斜体 / 取消斜体','Ctrl I'],['qisi-underline','下划线 / 取消下划线','Ctrl U'],['qisi-summary','创建概要','Ctrl G'],['qisi-unsummary','解除概要关联','Ctrl Shift G'],['qisi-shortcuts','快捷键速查','Ctrl /']];
-const ids=()=>api?.state.multiSelection?.size>1?[...api.state.multiSelection]:api?.state.selectionVisible?[api.state.sel]:[];
+const ids=()=>api?.state.relationId?[]:api?.state.multiSelection?.size>1?[...api.state.multiSelection]:api?.state.selectionVisible?[api.state.sel]:[];
 function layoutValue(m){return m.appearance?.layoutMode||m.layout;}
 function applyLayout(m,value){const a={...V.normalizeAppearance(m.appearance)};if(['both','left','right'].includes(value)){m.layout=value;delete a.layoutMode;}else{a.layoutMode=value;}m.appearance=a;}
 function applyPath(m,value){const a={...V.normalizeAppearance(m.appearance)};if(value==='orthogonal'){a.lineStyle='elbow';a.pathMode=value;}else{a.lineStyle=value;delete a.pathMode;}m.appearance=a;}
@@ -23,12 +23,18 @@ const visualFactory=ZVisualChoices.create;
 ZVisualChoices.create=function(a){const x=visualFactory(a),sync=x.sync;x.sync=function(){enhanceNative();const r=sync();decorateChoices();return r;};return x;};
 function format(kind){
  if(!api)return;const state=api.state,relation=state.relationId&&state.relationFocus==='label',list=ids();if(!relation&&!list.length)return;
+ const labelEl=$('relation-label-editor'),labelActive=relation&&labelEl&&!labelEl.hidden&&document.activeElement===labelEl;
+ const labelCursor=labelActive?{start:labelEl.selectionStart,end:labelEl.selectionEnd}:null;
  const editing=state.editing?.id,editor=$('inline-editor');let cursor=null;
  if(editing&&editor){const sel=getSelection();if(sel?.rangeCount&&editor.contains(sel.anchorNode)){const r=sel.getRangeAt(0),a=r.cloneRange(),b=r.cloneRange();a.selectNodeContents(editor);a.setEnd(r.startContainer,r.startOffset);b.selectNodeContents(editor);b.setEnd(r.endContainer,r.endOffset);cursor={start:a.toString().length,end:b.toString().length};}}
- api.finishEdit();const key=kind==='bold'?'fontWeight':kind==='italic'?'fontItalic':'fontUnderline';
- api.commit(m=>{if(relation){const r=m.relations.find(r=>r.id===state.relationId);if(!r)return;const rk=kind==='bold'?'labelFontWeight':kind==='italic'?'labelItalic':'labelUnderline';const s=R.style(r.style);s[rk]=kind==='bold'?(s[rk]===600?400:600):!s[rk];r.style=R.style(s);}else{const all=list.every(id=>kind==='bold'?m.nodes[id]?.fontWeight===600:!!m.nodes[id]?.[key]);for(const id of list)if(m.nodes[id])m.nodes[id][key]=kind==='bold'?(all?400:600):!all;}},'修改文字'+({bold:'字重',italic:'斜体',underline:'下划线'}[kind]));
- inspector?.sync(true);$('canvas').focus();
- if(editing&&api.map().nodes[editing]){api.action('edit');const el=$('inline-editor');if(cursor&&el){const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),parts=[];let n;while(n=walker.nextNode())parts.push(n);function at(offset){for(const n of parts){if(offset<=n.length)return [n,offset];offset-=n.length;}return parts.length?[parts.at(-1),parts.at(-1).length]:[el,0];}const r=document.createRange();r.setStart(...at(cursor.start));r.setEnd(...at(cursor.end));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}}
+ if(!labelActive)api.finishEdit();const key=kind==='bold'?'fontWeight':kind==='italic'?'fontItalic':'fontUnderline';
+ api.commit(m=>{if(relation){const r=m.relations.find(r=>r.id===state.relationId);if(!r)return;const rk=kind==='bold'?'labelFontWeight':kind==='italic'?'labelItalic':'labelUnderline';const s=R.style(r.style);if(kind==='bold')s[rk]=s[rk]===600?400:600;else if(s[rk])delete s[rk];else s[rk]=true;r.style=R.style(s);}else{const all=list.every(id=>kind==='bold'?m.nodes[id]?.fontWeight===600:!!m.nodes[id]?.[key]);const nextVal=kind==='bold'?(all?400:600):!all;for(const id of list)if(m.nodes[id]){const n=m.nodes[id];if(kind==='bold'||nextVal)n[key]=nextVal;else delete n[key];if(n.textRuns?.length){const cleaned=[];for(const run of n.textRuns){const rs={...run.style};delete rs[key];if(Object.keys(rs).length)cleaned.push({start:run.start,end:run.end,style:rs});}if(cleaned.length)n.textRuns=cleaned;else delete n.textRuns;}}}},'修改文字'+({bold:'字重',italic:'斜体',underline:'下划线'}[kind]));
+ inspector?.sync(true);
+ if(labelActive&&labelEl&&!labelEl.hidden){labelEl.focus({preventScroll:true});if(labelCursor)labelEl.setSelectionRange(labelCursor.start,labelCursor.end);}
+ else{
+  $('canvas').focus();
+  if(editing&&api.map().nodes[editing]){api.action('edit');const el=$('inline-editor');if(cursor&&el){const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),parts=[];let n;while(n=walker.nextNode())parts.push(n);function at(offset){for(const n of parts){if(offset<=n.length)return [n,offset];offset-=n.length;}return parts.length?[parts.at(-1),parts.at(-1).length]:[el,0];}const r=document.createRange();r.setStart(...at(cursor.start));r.setEnd(...at(cursor.end));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}}
+ }
  schedule();
 }
 function summary(){
@@ -36,16 +42,17 @@ function summary(){
  if(selected.length===1&&m.nodes[selected[0]].children.length)selected=[...m.nodes[selected[0]].children];
  const set=new Set(selected);selected=selected.filter(id=>{let p=C.parentOf(m,id);while(p){if(set.has(p.id))return false;p=C.parentOf(m,p.id);}return true;});
  if(selected.some(id=>m.nodes[id].summaryOf?.length)){api.toast('请选择普通节点或概要的子节点来归纳。');return;}
- let id;const ok=api.commit(d=>{id=C.addRoot(d,'概要',{x:0,y:0});Object.assign(d.nodes[id],{summaryOf:selected,summaryOffset:{x:0,y:0},fontSize:16,fontFamily:'serif',textColor:'#444444',fillColor:'#ffffff',borderColor:'#cccccc',shape:'rounded'});},'创建概要');
+ let id;const ok=api.commit(d=>{const mapFont=d.appearance?.fontFamily&&d.appearance.fontFamily!=='auto'?d.appearance.fontFamily:'serif',mapShape=d.appearance?.nodeShape&&d.appearance.nodeShape!=='auto'?d.appearance.nodeShape:'rounded';id=C.addRoot(d,'概要',{x:0,y:0});Object.assign(d.nodes[id],{summaryOf:selected,summaryOffset:{x:0,y:0},fontSize:16,fontFamily:mapFont,textColor:'#444444',fillColor:'#ffffff',borderColor:'#cccccc',shape:mapShape});},'创建概要');
  if(ok){api.select(id,{center:true});api.action('edit');}
 }
 function unsummary(){const list=ids();if(!list.some(id=>api.map().nodes[id]?.summaryOf)){api.toast('请选择概要节点。');return;}api.commit(m=>{const l=C.layout(m);for(const id of list)if(m.nodes[id]?.summaryOf){const b=l.byId[id];delete m.nodes[id].summaryOf;delete m.nodes[id].summaryOffset;if(b)m.rootPositions[id]={x:b.x+b.w/2,y:b.y+b.h/2};}},'解除概要关联');}
 function fold(open){const selected=ids();if(!selected.length)return;api.finishEdit();api.commit(m=>{for(const root of selected)for(const id of C.descendants(m,root))if(!C.isRoot(m,id))m.nodes[id].collapsed=!open;},open?'展开分支':'折叠分支');}
-const STYLE_FIELDS=['fontSize','fontFamily','fontWeight','fontItalic','fontUnderline','textColor','fillColor','borderColor','shape','color'];
+const STYLE_FIELDS=['fontSize','fontFamily','fontWeight','fontItalic','fontUnderline','textColor','fillColor','borderColor','shape','color','nodeWidth'];
+const TEXT_RUN_FIELDS=['fontFamily','fontSize','fontWeight','fontItalic','fontUnderline','textColor'];
 function copyStyle(){const n=api.map().nodes[ids()[0]];if(!n)return;styleClipboard=Object.fromEntries(STYLE_FIELDS.filter(k=>n[k]!==undefined).map(k=>[k,n[k]]));api.toast('已复制节点样式。');}
-function pasteStyle(){if(!styleClipboard)return;api.finishEdit();api.commit(m=>{for(const id of ids())if(m.nodes[id]){for(const k of STYLE_FIELDS)delete m.nodes[id][k];Object.assign(m.nodes[id],styleClipboard);}if(styleClipboard.color)QisiBranchColor.cascade(m,ids());},'粘贴节点样式');}
+function pasteStyle(){if(!styleClipboard||!ids().length)return;api.finishEdit();let hadColor=false;api.commit(m=>{const targets=ids();for(const id of targets)if(m.nodes[id]){if(m.nodes[id].color)hadColor=true;for(const k of STYLE_FIELDS)delete m.nodes[id][k];Object.assign(m.nodes[id],styleClipboard);if(m.nodes[id].textRuns?.length){const cleaned=[];for(const run of m.nodes[id].textRuns){const rs={...run.style};for(const rk of TEXT_RUN_FIELDS)delete rs[rk];if(Object.keys(rs).length)cleaned.push({start:run.start,end:run.end,style:rs});}if(cleaned.length)m.nodes[id].textRuns=cleaned;else delete m.nodes[id].textRuns;}}if(styleClipboard.color||hadColor)QisiBranchColor.cascade(m,targets);},'粘贴节点样式');}
 function shortcuts(){api.dialog('快捷键',`<div class="qisi-shortcut-grid">${[
- ['Ctrl B / I / U','加粗 / 斜体 / 下划线'],['Ctrl G','为所选节点创建概要'],['Ctrl Shift G','解除概要关联'],['Ctrl [ / ]','折叠 / 展开分支'],['Tab / Insert','添加子节点'],['Enter / Shift Enter','添加同级节点'],['Shift Tab','提升一个层级'],['F2 / 双击节点','原位编辑文字'],['Ctrl Shift C / V','复制 / 粘贴节点样式'],['Ctrl + / −','调整节点字号'],['Ctrl 0 / Ctrl 1','适合窗口 / 实际大小'],['Ctrl S / Ctrl Shift S','保存 / 另存为'],['Ctrl Z / Ctrl Shift Z','撤销 / 重做'],['Ctrl K / Ctrl F','全部命令 / 搜索'],['Ctrl 拖动空白','框选节点'],['F4 / B','右编辑栏 / 左导航'],['R','添加关系线'],['I / T / N','图片 / 表格 / 备注']
+ ['Ctrl B / I / U','加粗 / 斜体 / 下划线'],['Ctrl G','为所选节点创建概要'],['Ctrl Shift G','解除概要关联'],['Ctrl [ / ]','折叠 / 展开分支'],['Tab / Insert','添加子节点'],['Enter / Shift Enter','添加同级节点'],['Shift Tab','提升一个层级'],['Space / F2 / 双击','原位编辑文字'],['Ctrl Shift C / V','复制 / 粘贴节点样式'],['Ctrl + / −','调整节点字号'],['Ctrl 0 / Ctrl 1','适合窗口 / 实际大小'],['Ctrl S / Ctrl Shift S','保存 / 另存为'],['Ctrl Z / Ctrl Shift Z','撤销 / 重做'],['Ctrl K / Ctrl F','全部命令 / 搜索'],['Ctrl 拖动空白','框选节点'],['A / B / F4','左导航 / 右编辑栏'],['R','添加关系线'],['I / T / N','图片 / 表格 / 备注']
  ].map(([key,text])=>'<kbd>'+key+'</kbd><span>'+text+'</span>').join('')}</div>`,[{label:'关闭',run:api.closeModal}]);}
 function run(name){try{const f={'qisi-bold':()=>format('bold'),'qisi-italic':()=>format('italic'),'qisi-underline':()=>format('underline'),'qisi-summary':summary,'qisi-unsummary':unsummary,'qisi-shortcuts':shortcuts};f[name]?.();}catch(e){api.toast(e.message,true);}}
 function enhancePalette(){
@@ -98,11 +105,12 @@ document.addEventListener('change',e=>{
 },true);
 document.addEventListener('keydown',e=>{
  if(!api||e.isComposing||e.keyCode===229||$('modal').open||api.state.pointer?.moved||api.state.nodeWidthDragging)return;
- const typing=e.target.closest('input,textarea,[contenteditable=true]'),inline=typing&&(typing.id==='inline-editor'||typing.id==='relation-label-editor');
+ const typing=e.target.closest('input,textarea,select,[contenteditable=true]'),inline=typing&&(typing.id==='inline-editor'||typing.id==='relation-label-editor');
  const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();let fn;
- if(mod&&['b','i','u'].includes(key)&&(!typing||inline))fn=()=>format({b:'bold',i:'italic',u:'underline'}[key]);
+ if(mod&&!e.shiftKey&&!e.altKey&&['b','i','u'].includes(key)&&(!typing||inline))fn=()=>format({b:'bold',i:'italic',u:'underline'}[key]);
  else if(mod&&e.shiftKey&&key==='s')fn=()=>api.action('save-as');
  else if(!typing){
+  const onStage=e.target===$('canvas')||e.target===document.body||!!e.target.closest('#canvas,#outline');
   if(mod&&key==='g')fn=e.shiftKey?unsummary:summary;
   else if(mod&&key==='/')fn=shortcuts;
   else if(mod&&(key==='['||key===']'))fn=()=>fold(key===']');
@@ -110,9 +118,9 @@ document.addEventListener('keydown',e=>{
   else if(mod&&key==='1')fn=()=>api.action('zoom-reset');
   else if(mod&&e.shiftKey&&key==='c')fn=copyStyle;
   else if(mod&&e.shiftKey&&key==='v')fn=pasteStyle;
-  else if(!mod&&e.shiftKey&&e.key==='Enter')fn=()=>api.action('add-sibling');
-  else if(!mod&&e.key==='Insert')fn=()=>api.action('add-child');
-  else if(!mod&&e.shiftKey&&e.key==='Tab'&&ids().length===1)fn=()=>{const id=ids()[0],p=C.parentOf(api.map(),id),g=p&&C.parentOf(api.map(),p.id);if(g)api.commit(m=>C.moveNode(m,id,g.id,g.children.indexOf(p.id)+1),'提升节点层级');};
+  else if(onStage&&!mod&&e.shiftKey&&e.key==='Enter')fn=()=>api.action('add-sibling');
+  else if(onStage&&!mod&&e.key==='Insert')fn=()=>api.action('add-child');
+  else if(onStage&&!mod&&e.shiftKey&&e.key==='Tab'&&ids().length===1)fn=()=>{const id=ids()[0],p=C.parentOf(api.map(),id),g=p&&C.parentOf(api.map(),p.id);if(g)api.commit(m=>C.moveNode(m,id,g.id,g.children.indexOf(p.id)+1),'提升节点层级');};
  }
  if(fn){e.preventDefault();e.stopImmediatePropagation();try{fn();}catch(error){api.toast(error.message,true);}}
 },true);

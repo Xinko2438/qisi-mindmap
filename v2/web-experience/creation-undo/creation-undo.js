@@ -30,7 +30,7 @@ const EDITS = [
     next: 'Tab:()=>addChild(),Enter:()=>addChild(true),F2:' },
   { required: false, label: 'space opens the editor instead of toggling',
     anchor: "if(!state.spaceUsed&&!isTyping(e)&&!$('modal').open&&state.selectionVisible)toggleNode(state.sel);",
-    next: "if(!state.spaceUsed&&!isTyping(e)&&!$('modal').open&&state.selectionVisible)startEdit(state.sel);" },
+    next: "if(!state.spaceUsed&&!isTyping(e)&&!$('modal').open&&state.selectionVisible&&!state.relationId&&(!state.multiSelection||state.multiSelection.size<=1))startEdit(state.sel);" },
   { required: true, label: 'first undo cancels a freshly created node',
     anchor: "if(mod&&(k==='z'||k==='y')){e.preventDefault();e.stopPropagation();undo(k==='y'||e.shiftKey);return;}",
     next: "if(mod&&(k==='z'||k==='y')){e.preventDefault();e.stopPropagation();if(k==='z'&&!e.shiftKey&&revision===0&&!undos.length&&!redos.length&&api.state.editing?.creationUndo){api.finish(true);api.undoCreation();return;}undo(k==='y'||e.shiftKey);return;}" },

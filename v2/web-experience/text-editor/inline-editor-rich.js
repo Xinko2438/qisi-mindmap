@@ -84,6 +84,7 @@ function create(api){
  }
  function read(){
   if(el.childNodes.length===1&&el.firstChild.nodeName==='BR')return model({title:''});
+  if(!el.querySelector('img')){const brs=el.querySelectorAll('br').length;let emptyText=true;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode())if(t.data){emptyText=false;break;}if(emptyText&&brs<=1)return model({title:''});}
   let title='',inlineImages=[];
   const units=[],stack=[];
   function effective(){const out={};for(const frame of stack)Object.assign(out,frame);return Object.keys(out).length?out:null;}
@@ -222,7 +223,7 @@ function create(api){
    const im=byAt.get(at);
    if(im){if(open){html+='</span>';open=null;}html+='<img src="'+C.esc(im.src)+'" alt="'+C.esc(im.alt)+'" width="'+im.width+'">';continue;}
    const style=styleAt(at);
-   if(style!==open){if(open)html+='</span>';if(style){html+='<span data-qisi-run="'+C.esc(JSON.stringify(style))+'">';open=style;}}
+   if(style!==open){if(open){html+='</span>';open=null;}if(style){html+='<span data-qisi-run="'+C.esc(JSON.stringify(style))+'">';open=style;}}
    html+=C.esc(part.title[at]);
   }
   if(open)html+='</span>';
@@ -235,7 +236,7 @@ function create(api){
   if(pickedId&&event.inputType?.startsWith('insert')&&event.data!=null&&!event.inputType.includes('Paste')){event.preventDefault();replace({title:event.data},selection());return;}
   /* A pending input style must reach natively typed text: the browser would drop it into the neighbouring span, so take the insert over and splice it styled. */
   if(inputStyle&&(event.inputType==='insertText'||event.inputType==='insertReplacementText')&&typeof event.data==='string'&&event.data){event.preventDefault();replace({title:event.data},selection());return;}
-  if(composing||event.isComposing)return;if(event.inputType==='historyUndo'||event.inputType==='historyRedo'){event.preventDefault();undo(event.inputType==='historyRedo');return;}if(event.inputType==='insertParagraph'||event.inputType==='insertLineBreak'){event.preventDefault();replace({title:'\n'});return;}if(event.inputType==='deleteContentBackward'||event.inputType==='deleteContentForward'){const range=selection(),back=event.inputType==='deleteContentBackward',at=back?range.start-1:range.start;if(range.start===range.end&&last.title[at]===I.OBJECT){event.preventDefault();replace({title:''},{start:at,end:at+1});}}});
+  if(composing||event.isComposing)return;if(event.inputType==='historyUndo'||event.inputType==='historyRedo'){event.preventDefault();if(event.inputType==='historyUndo'&&revision===0&&!undos.length&&!redos.length&&api.state.editing?.creationUndo){api.finish(true);api.undoCreation();return;}undo(event.inputType==='historyRedo');return;}if(event.inputType==='insertParagraph'||event.inputType==='insertLineBreak'){event.preventDefault();replace({title:'\n'});return;}if(event.inputType==='deleteContentBackward'||event.inputType==='deleteContentForward'){const range=selection(),back=event.inputType==='deleteContentBackward',at=back?range.start-1:range.start;if(range.start===range.end&&last.title[at]===I.OBJECT){event.preventDefault();replace({title:''},{start:at,end:at+1});}}});
  el.addEventListener('input',accept);el.addEventListener('compositionstart',()=>{composing=true;beforeRange=selection();});el.addEventListener('compositionend',()=>{composing=false;accept();});
  el.addEventListener('keydown',e=>{if(e.isComposing||composing||e.keyCode===229)return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();if(resizeJob&&e.key==='Escape'){e.preventDefault();e.stopPropagation();finishResize(true);return;}if(mod&&(k==='z'||k==='y')){e.preventDefault();e.stopPropagation();if(k==='z'&&!e.shiftKey&&revision===0&&!undos.length&&!redos.length&&api.state.editing?.creationUndo){api.finish(true);api.undoCreation();return;}undo(k==='y'||e.shiftKey);return;}if(pickedId&&['Backspace','Delete'].includes(e.key)){e.preventDefault();replace({title:''},selection());return;}if((e.key==='Enter'||(e.key==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey))&&!e.shiftKey){e.preventDefault();e.stopPropagation();api.finish();api.canvas.focus({preventScroll:true});}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();api.finish(true);api.canvas.focus();}});
  el.addEventListener('blur',()=>{if(active&&!resizeJob)api.finish();});

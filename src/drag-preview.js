@@ -15,7 +15,7 @@ function create(api){
   const m=map(),rect=canvas.getBoundingClientRect(),hit=document.elementFromPoint(e.clientX,e.clientY);
   if(!hit||!canvas.contains(hit)||e.clientX<rect.x||e.clientY<rect.y||e.clientX>rect.right||e.clientY>rect.bottom)return {invalid:true,reason:'画布以外不会移动节点'};
   const view=m.view,dragX=(e.clientX-rect.left-view.x)/view.k,dragY=(e.clientY-rect.top-view.y)/view.k,hitNode=hit.closest('.map-node')?.dataset.id;
-   if(C.isRoot(m,p.id)&&(!hitNode||hitNode===p.id)){const point=C.rootPoint(m,p.id),sx=(p.x-rect.left-p.view.x)/p.view.k,sy=(p.y-rect.top-p.view.y)/p.view.k;return {kind:'root-position',point:{x:point.x+dragX-sx,y:point.y+dragY-sy},target:p.id};}
+   if(C.isRoot(m,p.id)&&(!hitNode||hitNode===p.id)){const box=m.nodes[p.id]?.summaryOf?state.layout?.byId[p.id]:null,point=box?{x:box.x+box.w/2,y:box.y+box.h/2}:C.rootPoint(m,p.id),sx=(p.x-rect.left-p.view.x)/p.view.k,sy=(p.y-rect.top-p.view.y)/p.view.k;return {kind:'root-position',point:{x:point.x+dragX-sx,y:point.y+dragY-sy},target:p.id};}
    const offset=state.layout.byId[p.id];
   const startX=(p.x-rect.left-p.view.x)/p.view.k,startY=(p.y-rect.top-p.view.y)/p.view.k;
   const detachPoint=offset?{x:offset.x+offset.w/2+dragX-startX,y:offset.y+offset.h/2+dragY-startY}:{x:dragX,y:dragY};

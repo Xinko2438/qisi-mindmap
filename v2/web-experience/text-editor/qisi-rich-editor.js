@@ -16,7 +16,7 @@ function own(object,key){return Object.prototype.hasOwnProperty.call(object,key)
 function text(selector,value){const el=toolbar&&toolbar.querySelector(selector);if(el&&el.textContent!==value)el.textContent=value;}
 function pressed(selector,on){const el=toolbar&&toolbar.querySelector(selector);if(el)el.setAttribute('aria-pressed',on?'true':'false');}
 function families(){
- const out=[['auto','默认','']],list=global.QisiEditorTools&&global.QisiEditorTools.FONT_OPTIONS;
+ const f=fonts(),out=[['auto','默认',''],['sans','无衬线',f.sans||''],['serif','宋体',f.serif||''],['system','系统',f.system||''],['mono','等宽',f.mono||'']],list=global.QisiEditorTools&&global.QisiEditorTools.FONT_OPTIONS;
  if(Array.isArray(list))for(const item of list)out.push([item[0],item[1],item[2]]);
  return out;
 }
@@ -30,12 +30,17 @@ function liveNode(){
  const id=active&&active.state&&active.state.editing?active.state.editing.id:null;
  return id&&map.nodes[id]?{map,node:map.nodes[id]}:null;
 }
-function baseStyle(){
+function resolvedNodeStyle(){
  const live=liveNode();
- if(!live)return {};
+ if(!live)return null;
  const layout=active&&active.state?active.state.layout:null;
  const box=layout&&layout.byId?layout.byId[live.node.id]:null;
- const style=global.ZVisual.style(live.map,live.node,box?box.d:0,box&&box.color?box.color:'#6489b9');
+ const depth=box&&Number.isFinite(box.d)?box.d:(global.ZCore&&global.ZCore.depthOf?global.ZCore.depthOf(live.map,live.node.id):0);
+ return global.ZVisual.style(live.map,live.node,depth,box&&box.color?box.color:'#6489b9');
+}
+function baseStyle(){
+ const live=liveNode(),style=resolvedNodeStyle();
+ if(!live||!style)return {};
  /* The same key names the run contract uses; the toolbar and the model never
     translate between two vocabularies. */
  return {fontFamily:keyOfStack(style.stack),fontSize:style.size,fontWeight:style.weight,fontItalic:!!live.node.fontItalic,fontUnderline:!!live.node.fontUnderline,textColor:style.text};
@@ -53,12 +58,11 @@ function current(){
  const R=rich();
  if(!R||!active)return {style:{},mixed:[]};
  const editor=active.editor,base=editor.read(),range=editor.selection(),fallback=baseStyle();
- if(range.start!==range.end)return R.selectionStyle(base,range.start,range.end,fallback);
+ const length=base.title.length,start=Math.max(0,Math.min(length,range.start)),end=Math.max(start,Math.min(length,range.end));
+ if(start!==end)return R.selectionStyle(base,start,end,fallback);
  const pending=editor.inputStyle();
- if(pending&&Object.keys(pending).length)return {style:resolve(pending,fallback),mixed:[],pending:true};
- const length=base.title.length;
- if(!length)return {style:resolve(pending,fallback),mixed:[],caret:true,pending:!!pending};
- const at=Math.max(0,Math.min(length-1,range.start));
+ if(!length)return {style:resolve(pending,fallback),mixed:[],caret:true,pending:!!(pending&&Object.keys(pending).length)};
+ const at=Math.max(0,Math.min(length-1,start));
  const atStyle=R.styleAt(base,at,fallback);
  /* The toolbar must also show a pending style set at this caret. */
  if(pending&&Object.keys(pending).length)return {style:resolve(pending,atStyle),mixed:[],caret:true,pending:true};
@@ -98,7 +102,7 @@ function build(){
  popover=toolbar.querySelector('#'+POPOVER_ID);
  popoverOwner=null;
  /* Keeping focus inside the editor is what preserves the real DOM selection. */
- for(const type of ['pointerdown','mousedown'])toolbar.addEventListener(type,event=>{event.preventDefault();event.stopPropagation();},true);
+ for(const type of ['pointerdown','mousedown'])toolbar.addEventListener(type,event=>{if(event.target.closest('button'))event.preventDefault();event.stopPropagation();},true);
  toolbar.addEventListener('click',event=>{
   const choice=event.target.closest('[data-rich-value]');
   if(choice&&popover&&popover.contains(choice)){event.preventDefault();event.stopPropagation();choose(choice.dataset.richValue);return;}
@@ -199,7 +203,7 @@ function choose(value){
  const owner=popoverOwner;
  closePopover();
  if(!owner)return;
- if(owner==='family')return apply({fontFamily:value});
+ if(owner==='family')return apply({fontFamily:value==='auto'?null:value});
  if(owner==='size')return apply({fontSize:Number(value)});
  if(owner==='color')return apply({textColor:value==='inherit'?null:value});
 }
@@ -228,11 +232,19 @@ function apply(patch){
  return ok;
 }
 function toggle(kind){
- const state=current(),style=state.style||{},mixed=state.mixed||[];
- if(kind==='bold')return apply({fontWeight:Number(style.fontWeight)===600&&!mixed.includes('fontWeight')?400:600});
- if(kind==='italic')return apply({fontItalic:!(style.fontItalic===true&&!mixed.includes('fontItalic'))});
- if(kind==='underline')return apply({fontUnderline:!(style.fontUnderline===true&&!mixed.includes('fontUnderline'))});
- return false;
+ const state=current(),style=state.style||{},mixed=state.mixed||[],editor=active&&active.editor;
+ const key=kind==='bold'?'fontWeight':kind==='italic'?'fontItalic':'fontUnderline';
+ const next=kind==='bold'?(Number(style.fontWeight)===600&&!mixed.includes('fontWeight')?400:600):(kind==='italic'?!(style.fontItalic===true&&!mixed.includes('fontItalic')):!(style.fontUnderline===true&&!mixed.includes('fontUnderline')));
+ if(editor&&editor.isOpen()){
+  const range=editor.selection();
+  if(range.start===range.end){
+   const base=editor.read(),fallback=baseStyle(),len=base.title.length,R=rich();
+   const at=len?Math.max(0,Math.min(len-1,range.start)):0;
+   const under=R&&len?R.styleAt(base,at,fallback):fallback;
+   return apply({[key]:under[key]===next?null:next});
+  }
+ }
+ return apply({[key]:next});
 }
 function refresh(){
  if(!toolbar||!active)return;
@@ -264,9 +276,9 @@ function onCompositionEnd(){
  const start=range.start,end=Math.max(after.start,after.end);
  if(end<=start)return;
  const pending=editor.inputStyle();
- if(pending&&Object.keys(pending).length){editor.applyRange(start,end,pending);schedule();return;}
+ if(pending&&Object.keys(pending).length){editor.applyRange(start,end,pending);editor.setSelection(end,end);schedule();return;}
  for(const run of editor.read().textRuns||[]){
-  if(run.start<start&&start<=run.end){editor.applyRange(start,end,run.style);break;}
+  if(run.start<start&&start<=run.end){editor.applyRange(start,end,run.style);editor.setSelection(end,end);break;}
  }
  schedule();
 }
@@ -276,19 +288,28 @@ function onNavigate(event){
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key))return;
  }
  active.editor.setInputStyle(null);
+ closePopover();
  schedule();
+}
+function onDocumentEscape(event){
+ if(event.key!=='Escape'||!popoverOwner)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ closePopover();
 }
 /* ---------- instance wrapper ---------- */
 function paintBase(el,family,node){
  if(!el)return;
- const stack=fonts()[family]||fonts()[node.fontFamily]||'';
+ const resolved=resolvedNodeStyle();
+ const stack=fonts()[family]||fonts()[node.fontFamily]||(resolved&&resolved.stack)||'';
  el.style.fontFamily=stack||'';
- el.style.fontWeight=node.fontWeight===600?'600':'400';
+ const weight=resolved?resolved.weight:(node.fontWeight===600?600:400);
+ el.style.fontWeight=weight===600?'600':'400';
  /* The editor box must stay decoration-neutral: italic and underline are painted on
     each fragment span, because a descendant cannot cancel an inherited decoration. */
  el.style.removeProperty('font-style');
  el.style.removeProperty('text-decoration');
- el.style.color=node.textColor&&node.textColor!=='transparent'?node.textColor:'';
+ const textColor=node.textColor&&node.textColor!=='transparent'?node.textColor:(resolved&&resolved.text&&resolved.text!=='transparent'?resolved.text:'');
+ el.style.color=textColor;
 }
 function wrap(editor,api){
  const out={};
@@ -304,11 +325,13 @@ function wrap(editor,api){
   active={editor,state:api.state,el,area};
   editor.setInputStyle(null);
   paintBase(el,node.fontFamily,node);
+  editor.resize();
   build();
   el.addEventListener('compositionstart',onCompositionStart,true);
-  el.addEventListener('compositionend',onCompositionEnd,true);
+  el.addEventListener('compositionend',onCompositionEnd,false);
   el.addEventListener('keydown',onNavigate,true);
   el.addEventListener('pointerup',onNavigate,true);
+  document.addEventListener('keydown',onDocumentEscape,true);
   document.addEventListener('selectionchange',schedule,true);
   global.addEventListener('resize',schedule,true);
   refresh();
@@ -318,10 +341,11 @@ function wrap(editor,api){
   const el=active&&active.el;
   if(el){
    el.removeEventListener('compositionstart',onCompositionStart,true);
-   el.removeEventListener('compositionend',onCompositionEnd,true);
+   el.removeEventListener('compositionend',onCompositionEnd,false);
    el.removeEventListener('keydown',onNavigate,true);
    el.removeEventListener('pointerup',onNavigate,true);
   }
+  document.removeEventListener('keydown',onDocumentEscape,true);
   document.removeEventListener('selectionchange',schedule,true);
   global.removeEventListener('resize',schedule,true);
   active=null;
