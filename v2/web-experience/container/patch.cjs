@@ -64,7 +64,7 @@ function patchWithDetails(html) {
     'let w=baseW,h=baseH,boxDx=0,boxDy=0,boxRadius;',
     'const __CF=globalThis.ZContainerFit;',
     'if(__CF){const __bands=__cfBands({lines,lineH:size+6,titleHeight,widthOf:s=>measure(s,size,d,visual.stack,visual.weight),inlineTitle,content});',
-    'const __fit=__CF.fitBox({shape:visual.shape,baseRadius:visual.radius,nodeWidth:n.nodeWidth||undefined,w:baseW,h:baseH,stackH:content?content.h:titleHeight,bands:__bands,padH:content?0:__CF.EDGE_CLEARANCE,policy:content?' + DQ + 'shape' + DQ + ':' + DQ + 'box' + DQ + '});',
+    'const __fit=__CF.fitBox({shape:visual.shape,baseRadius:visual.radius,nodeWidth:n.nodeWidth?Math.max(n.nodeWidth,baseW):undefined,w:baseW,h:baseH,stackH:content?content.h:titleHeight,bands:__bands,padH:content?0:__CF.EDGE_CLEARANCE,policy:content?' + DQ + 'shape' + DQ + ':' + DQ + 'box' + DQ + '});',
     'if(__fit){w=__fit.w;h=__fit.h;boxDx=__fit.dx;boxDy=__fit.dy;boxRadius=__fit.radius;}}',
     'if(boxRadius===undefined&&__CF)boxRadius=__CF.drawnRadius(visual.shape,visual.radius,w,h);'
   ].join(NL + ' ');

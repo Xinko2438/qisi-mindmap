@@ -2,9 +2,21 @@
 (()=>{
 'use strict';
 const C=ZCore,V=ZVisual,R=ZRelations,config=QisiEditorTools,$=id=>document.getElementById(id),E=C.esc;
-const hiddenLayoutChoices=new Set(['timeline-h','directory-left','directory-right']);
+const hiddenLayoutChoices = new Set(['timeline-h','directory-left','directory-right']);
+const layoutPreference = 'zhijian:v1:' + JSON.parse($('seed').textContent).libraryId + ':full-layouts';
+let fullLayouts = document.body.hasAttribute('data-qisi-workspace');
+try {
+ const value = localStorage.getItem(layoutPreference);
+ if (value !== null) fullLayouts = value === 'true';
+} catch {}
+function toggleLayouts(){
+ fullLayouts = !fullLayouts;
+ try { localStorage.setItem(layoutPreference,String(fullLayouts)); } catch {}
+ schedule();
+ api.toast(fullLayouts ? '已显示全部布局' : '已恢复精简布局列表');
+}
 let api,appearance,inspector,workspace,queued=false,styleClipboard=null;
-const COMMANDS=[['qisi-bold','加粗 / 取消加粗','Ctrl B'],['qisi-italic','斜体 / 取消斜体','Ctrl I'],['qisi-underline','下划线 / 取消下划线','Ctrl U'],['qisi-summary','创建概要','Ctrl G'],['qisi-unsummary','解除概要关联','Ctrl Shift G'],['qisi-shortcuts','快捷键速查','Ctrl /']];
+const COMMANDS=[['qisi-layout-list','切换完整 / 精简布局列表','目录树、横向时间轴'],['qisi-bold','加粗 / 取消加粗','Ctrl B'],['qisi-italic','斜体 / 取消斜体','Ctrl I'],['qisi-underline','下划线 / 取消下划线','Ctrl U'],['qisi-summary','创建概要','Ctrl G'],['qisi-unsummary','解除概要关联','Ctrl Shift G'],['qisi-shortcuts','快捷键速查','Ctrl /']];
 const ids=()=>api?.state.relationId?[]:api?.state.multiSelection?.size>1?[...api.state.multiSelection]:api?.state.selectionVisible?[api.state.sel]:[];
 function layoutValue(m){return m.appearance?.layoutMode||m.layout;}
 function applyLayout(m,value){const a={...V.normalizeAppearance(m.appearance)};if(['both','left','right'].includes(value)){m.layout=value;delete a.layoutMode;}else{a.layoutMode=value;}m.appearance=a;}
@@ -52,9 +64,9 @@ const TEXT_RUN_FIELDS=['fontFamily','fontSize','fontWeight','fontItalic','fontUn
 function copyStyle(){const n=api.map().nodes[ids()[0]];if(!n)return;styleClipboard=Object.fromEntries(STYLE_FIELDS.filter(k=>n[k]!==undefined).map(k=>[k,n[k]]));api.toast('已复制节点样式。');}
 function pasteStyle(){if(!styleClipboard||!ids().length)return;api.finishEdit();let hadColor=false;api.commit(m=>{const targets=ids();for(const id of targets)if(m.nodes[id]){if(m.nodes[id].color)hadColor=true;for(const k of STYLE_FIELDS)delete m.nodes[id][k];Object.assign(m.nodes[id],styleClipboard);if(m.nodes[id].textRuns?.length){const cleaned=[];for(const run of m.nodes[id].textRuns){const rs={...run.style};for(const rk of TEXT_RUN_FIELDS)delete rs[rk];if(Object.keys(rs).length)cleaned.push({start:run.start,end:run.end,style:rs});}if(cleaned.length)m.nodes[id].textRuns=cleaned;else delete m.nodes[id].textRuns;}}if(styleClipboard.color||hadColor)QisiBranchColor.cascade(m,targets);},'粘贴节点样式');}
 function shortcuts(){api.dialog('快捷键',`<div class="qisi-shortcut-grid">${[
- ['Ctrl B / I / U','加粗 / 斜体 / 下划线'],['Ctrl G','为所选节点创建概要'],['Ctrl Shift G','解除概要关联'],['Ctrl [ / ]','折叠 / 展开分支'],['Tab / Insert','添加子节点'],['Enter / Shift Enter','添加同级节点'],['Shift Tab','提升一个层级'],['Space / F2 / 双击','原位编辑文字'],['Ctrl Shift C / V','复制 / 粘贴节点样式'],['Ctrl + / −','调整节点字号'],['Ctrl 0 / Ctrl 1','适合窗口 / 实际大小'],['Ctrl S / Ctrl Shift S','保存 / 另存为'],['Ctrl Z / Ctrl Shift Z','撤销 / 重做'],['Ctrl K / Ctrl F','全部命令 / 搜索'],['Ctrl 拖动空白','框选节点'],['A / B / F4','左导航 / 右编辑栏'],['R','添加关系线'],['I / T / N','图片 / 表格 / 备注']
+ ['Ctrl B / I / U','加粗 / 斜体 / 下划线'],['Ctrl G','为所选节点创建概要'],['Ctrl Shift G','解除概要关联'],['Ctrl [ / ]','折叠 / 展开分支'],['Tab / Insert','添加子节点'],['Enter / Shift Enter','添加同级节点'],['Shift Tab','提升一个层级'],['Space / F2 / 双击','原位编辑文字'],['Ctrl Shift C / V','复制 / 粘贴节点样式'],['Ctrl + / −','调整节点字号'],['Ctrl 0 / Ctrl 1','适合窗口 / 实际大小'],['Ctrl S / Ctrl Shift S','保存 / 另存为'],['Ctrl Z / Ctrl Shift Z','撤销 / 重做'],['Ctrl K / Ctrl F','全部命令 / 搜索'],['Ctrl 拖动空白','框选节点'],['A / B / F4','左导航 / 右编辑栏'],[document.body.hasAttribute('data-qisi-workspace')?'Ctrl L':'R / Ctrl L','添加关系线'],['I / T / N','图片 / 表格 / 备注']
  ].map(([key,text])=>'<kbd>'+key+'</kbd><span>'+text+'</span>').join('')}</div>`,[{label:'关闭',run:api.closeModal}]);}
-function run(name){try{const f={'qisi-bold':()=>format('bold'),'qisi-italic':()=>format('italic'),'qisi-underline':()=>format('underline'),'qisi-summary':summary,'qisi-unsummary':unsummary,'qisi-shortcuts':shortcuts};f[name]?.();}catch(e){api.toast(e.message,true);}}
+function run(name){try{const f={'qisi-layout-list':toggleLayouts,'qisi-bold':()=>format('bold'),'qisi-italic':()=>format('italic'),'qisi-underline':()=>format('underline'),'qisi-summary':summary,'qisi-unsummary':unsummary,'qisi-shortcuts':shortcuts};f[name]?.();}catch(e){api.toast(e.message,true);}}
 function enhancePalette(){
  const input=$('command-input'),list=$('command-results');if(!input||!list)return;
  function draw(){list.querySelector('#qisi-extra-commands')?.remove();const q=input.value.toLowerCase().trim(),items=COMMANDS.filter(c=>!q||(c[1]+' '+c[2]).toLowerCase().includes(q));if(!items.length)return;const group=document.createElement('div');group.id='qisi-extra-commands';for(const [name,title,key]of items){const b=document.createElement('button');b.className='qisi-command';b.innerHTML='<strong>'+title+'</strong><small>'+key+'</small>';b.onclick=()=>{api.closeModal();run(name);};group.append(b);}list.prepend(group);}
@@ -75,7 +87,7 @@ function appendOptions(el,options){if(!el)return;for(const [value,label]of optio
 function enhanceNative(){
  if(!api)return;const dock=$('inspector-dock'),m=api.map();
  for(const el of dock.querySelectorAll('select[data-appearance$=fontFamily],select[data-appearance$=labelFontFamily],select[data-batch-field=fontFamily]'))appendOptions(el,config.FONT_OPTIONS);
- const layout=$('dock-layout');appendOptions(layout,config.LAYOUTS);if(layout){for(const option of layout.options)option.hidden=hiddenLayoutChoices.has(option.value);layout.value=layoutValue(m);}
+ const layout=$('dock-layout');appendOptions(layout,config.LAYOUTS);if(layout){for(const option of layout.options)option.hidden=!fullLayouts&&hiddenLayoutChoices.has(option.value);layout.value=layoutValue(m);}
  const path=dock.querySelector('select[data-appearance="map:lineStyle"]');appendOptions(path,[['orthogonal','直角折线']]);if(path)path.value=m.appearance?.pathMode||V.normalizeAppearance(m.appearance).lineStyle;
  // Restore the current family before visual widgets read it (older lists have no option yet).
  for(const el of dock.querySelectorAll('select[data-appearance="node:fontFamily"]'))el.value=m.nodes[api.state.sel]?.fontFamily||'auto';

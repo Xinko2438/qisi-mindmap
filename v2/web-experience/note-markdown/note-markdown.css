@@ -1,0 +1,814 @@
+/* Editorial Typora-style live-preview Markdown surface & seamless reading sheet.
+   Keeps #inspector-dock #f6f7f4 and #inspector-slot neutral property labels untouched. */
+
+.qisi-v2 #inspector-dock.qisi-reading-wide:not(.collapsed) {
+  width: min(640px, calc(100vw - 48px)) !important;
+  max-width: calc(100vw - 24px);
+}
+
+.qisi-v2 #inspector-slot #detail-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.qisi-v2 #inspector-dock[data-mode="notes"] #inspector-slot,
+.qisi-v2 #inspector-dock[data-mode="reference"] #inspector-slot {
+  background: #ffffff;
+}
+
+.qisi-v2 #inspector-dock[data-mode="notes"] #inspector-slot #detail-panel,
+.qisi-v2 #inspector-dock[data-mode="reference"] #inspector-slot #detail-panel {
+  min-height: 100%;
+  background: #ffffff;
+}
+
+.qisi-v2 #inspector-dock[data-mode="notes"] #inspector-slot #detail-content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  background: #ffffff;
+}
+
+.qisi-v2 #inspector-dock[data-mode="reference"] #inspector-slot #detail-content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 32px !important;
+  background: #ffffff;
+}
+
+/* Single slim quiet utility bar under 属性 | 备注 | 画布 */
+.qisi-v2 #detail-panel .panel-top {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 8px 0 15px;
+  border-bottom: 1px solid #eceee9;
+  background: #f6f7f4;
+  gap: 4px;
+}
+
+.qisi-v2 #detail-panel .panel-top > #detail-kicker {
+  color: #7c817e;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.qisi-v2 #inspector-dock[data-mode="notes"] #detail-panel .panel-top > #detail-kicker {
+  display: none !important;
+}
+
+.qisi-v2 #detail-panel .panel-top .qisi-top-counter {
+  margin: 0 auto 0 0 !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  color: #8c918e !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.qisi-v2 #detail-panel .reader-tools {
+  color: #6b706d;
+  gap: 2px;
+}
+
+.qisi-v2 #detail-panel .reader-tools > button:not(.qisi-source-toggle) {
+  min-width: 22px;
+  height: 24px;
+  padding: 0 5px;
+  color: #676c68;
+  border-radius: 5px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qisi-v2 #detail-panel .reader-tools > button:not(.qisi-source-toggle):hover {
+  background: #e9ece7;
+  color: #232724;
+}
+
+.qisi-v2 #detail-panel .reader-tools > button[aria-pressed="true"]:not(.qisi-source-toggle) {
+  background: #ffffff;
+  color: #1f2421;
+  box-shadow: 0 0 0 1px #dcded9 inset;
+}
+
+.qisi-v2 #detail-panel .reader-tools > #reader-font {
+  font-size: 10px;
+  color: #909591;
+  padding: 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qisi-v2 #detail-panel .qisi-reader-sep {
+  width: 1px;
+  height: 12px;
+  background: #dfe2dc;
+  margin: 0 3px;
+  flex: none;
+  display: inline-block;
+}
+
+.qisi-v2 #detail-panel .qisi-source-toggle {
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #666b67;
+  font: 500 11px/1 var(--ui);
+  padding: 0 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+
+.qisi-v2 #detail-panel .qisi-source-toggle:hover {
+  background: #e9ece7;
+  color: #232724;
+}
+
+.qisi-v2 #detail-panel .qisi-source-toggle[aria-pressed="true"],
+.qisi-v2 #detail-panel .qisi-source-toggle[aria-pressed="true"]:hover,
+.qisi-v2 #detail-panel .qisi-source-toggle.active,
+.qisi-v2 #detail-panel .qisi-source-toggle.active:hover {
+  background: #2b302d;
+  border-color: #2b302d;
+  color: #ffffff;
+}
+
+.qisi-v2 #detail-panel .panel-top > [data-action="close-detail"] {
+  width: 24px;
+  height: 24px;
+  color: #7c817e;
+  border-radius: 5px;
+}
+
+.qisi-v2 #detail-panel .panel-top > [data-action="close-detail"]:hover {
+  background: #e9ece7;
+  color: #232724;
+}
+
+/* Typora-style floating selection format pill (zero brick wall when idle) */
+.qisi-v2 .note-format-tools {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  margin: 0;
+  border: 1px solid #dfe2dd;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 24px rgba(24, 28, 25, 0.12), 0 1px 3px rgba(24, 28, 25, 0.06);
+  backdrop-filter: blur(8px);
+  user-select: none;
+}
+
+.qisi-v2 .note-format-tools[hidden] {
+  display: none !important;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-fmt-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #555a57;
+  font: 500 11.5px/1 var(--ui);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .1s ease, color .1s ease;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-fmt-btn:hover {
+  background: #eff2ee;
+  color: #1c201e;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-fmt-btn b {
+  font-weight: 700;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-fmt-btn i {
+  font-style: italic;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-fmt-btn span {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-fmt-btn svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.qisi-v2 .note-format-tools .qisi-note-tool-sep {
+  width: 1px;
+  height: 14px;
+  background: #e6e9e4;
+  margin: 0 2px;
+  flex: none;
+  display: inline-block;
+}
+
+/* Full-bleed edge-to-edge white writing sheet (no inner double card cage) */
+.qisi-v2 .qisi-note-card {
+  background: #ffffff;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 14px 32px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.qisi-v2 #inspector-dock.qisi-reading-wide .qisi-note-card {
+  padding: 22px 28px 40px;
+}
+
+.qisi-v2 #inspector-dock.qisi-reading-wide .qisi-note-cm {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.qisi-v2 #inspector-dock[data-mode="reference"] #detail-content .markdown {
+  background: #ffffff;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.qisi-v2 .qisi-note-cm {
+  flex: 1 1 auto;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: var(--note-font, 15px);
+  line-height: 1.66;
+  color: #2b2f2d;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.qisi-v2 .qisi-note-cm .cm-editor {
+  background: transparent;
+  font-size: inherit;
+  color: inherit;
+}
+
+.qisi-v2 .qisi-note-cm .cm-content {
+  padding: 0;
+  caret-color: #222624;
+  min-height: 248px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-placeholder {
+  color: #9ba19d;
+  font-style: normal;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line {
+  position: relative;
+  padding: 2.5px 0;
+  line-height: 1.66;
+}
+
+/* Muted revealed Markdown syntax markers (active focused range only) */
+.qisi-v2 .qisi-note-cm .qisi-md-mark {
+  color: #9aa29d;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  text-decoration: none !important;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.88em;
+}
+
+/* Live Preview Headings */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-heading {
+  color: #161918;
+  font-weight: 660;
+  letter-spacing: -0.01em;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-h1 {
+  font-size: 1.36em;
+  line-height: 1.34;
+  padding-top: 14px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #ecefed;
+  margin-bottom: 4px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-h2 {
+  font-size: 1.2em;
+  line-height: 1.38;
+  padding-top: 14px;
+  padding-bottom: 3px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-h3 {
+  font-size: 1.09em;
+  line-height: 1.42;
+  padding-top: 13px;
+  padding-bottom: 3px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-h4,
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-h5,
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-h6 {
+  font-size: 1.02em;
+  line-height: 1.46;
+  padding-top: 10px;
+  padding-bottom: 2px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-content > .cm-line.qisi-md-heading:first-child {
+  padding-top: 1px;
+}
+
+/* Hanging-indent bullet, nested sub-bullet, ordered, and task lists */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-line {
+  line-height: 1.56;
+  padding-top: 3px;
+  padding-bottom: 3.5px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-cont {
+  padding-top: 0;
+  padding-bottom: 3.5px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d0 { padding-left: 1.12em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d1 { padding-left: 1.92em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d2 { padding-left: 2.75em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d3 { padding-left: 3.55em !important; }
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d0.qisi-md-list-editing { padding-left: 0.42em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d1.qisi-md-list-editing { padding-left: 0.72em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d2.qisi-md-list-editing { padding-left: 1.02em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-list-d3.qisi-md-list-editing { padding-left: 1.32em !important; }
+
+/* Out-of-flow CSS bullet markers (never orphan on a separate line!) */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-bullet-line:not(.qisi-md-list-editing)::before {
+  content: '';
+  position: absolute;
+  top: calc(3px + 0.78em - 2.25px);
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: #6b746f;
+  pointer-events: none;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-bullet-line.qisi-md-list-d0:not(.qisi-md-list-editing)::before {
+  left: 0.28em;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-bullet-line.qisi-md-list-d1:not(.qisi-md-list-editing)::before {
+  left: 1.08em;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.25px #76807a;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-bullet-line.qisi-md-list-d2:not(.qisi-md-list-editing)::before {
+  left: 1.92em;
+  width: 4px;
+  height: 4px;
+  border-radius: 1.2px;
+  background: #838c87;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-bullet-line.qisi-md-list-d3:not(.qisi-md-list-editing)::before {
+  left: 2.72em;
+  width: 4px;
+  height: 4px;
+  border-radius: 1.2px;
+  background: #838c87;
+}
+
+/* Ordered list hanging indents & gutter numbers */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d0 { padding-left: 1.45em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d1 { padding-left: 2.35em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d2 { padding-left: 3.25em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d3 { padding-left: 4.15em !important; }
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-ordered-wide.qisi-md-list-d0 { padding-left: 1.95em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-ordered-wide.qisi-md-list-d1 { padding-left: 2.85em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-ordered-wide.qisi-md-list-d2 { padding-left: 3.75em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-ordered-wide.qisi-md-list-d3 { padding-left: 4.65em !important; }
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line:not(.qisi-md-list-editing)::before {
+  content: attr(data-list-num);
+  position: absolute;
+  top: 3px;
+  color: #6b746f;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d0:not(.qisi-md-list-editing)::before { left: 0.1em; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d1:not(.qisi-md-list-editing)::before { left: 1.0em; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d2:not(.qisi-md-list-editing)::before { left: 1.9em; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-ordered-line.qisi-md-list-d3:not(.qisi-md-list-editing)::before { left: 2.8em; }
+
+.qisi-v2 .qisi-note-cm .qisi-md-list-num {
+  color: #6b746f;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Task list hanging indents & gutter checkboxes */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d0 { padding-left: 1.42em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d1 { padding-left: 2.32em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d2 { padding-left: 3.22em !important; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d3 { padding-left: 4.12em !important; }
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line:not(.qisi-md-list-editing) .qisi-md-task-box {
+  position: absolute;
+  top: calc(3px + 0.78em - 7px);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #4f7b65;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d0:not(.qisi-md-list-editing) .qisi-md-task-box { left: 0.08em; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d1:not(.qisi-md-list-editing) .qisi-md-task-box { left: 0.98em; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d2:not(.qisi-md-list-editing) .qisi-md-task-box { left: 1.88em; }
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-d3:not(.qisi-md-list-editing) .qisi-md-task-box { left: 2.78em; }
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-line.qisi-md-list-editing .qisi-md-task-box {
+  position: static;
+  width: 14px;
+  height: 14px;
+  margin: 0 5px 0 3px;
+  vertical-align: -2px;
+  accent-color: #4f7b65;
+  cursor: pointer;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-task-done .qisi-md-task-done-text {
+  color: #848c87;
+  text-decoration: line-through;
+  text-decoration-color: #b4bcb7;
+}
+
+/* Inline emphasis, strike, links, borderless soft-tinted inline code */
+.qisi-v2 .qisi-note-cm .qisi-md-strong {
+  font-weight: 650;
+  color: #141716;
+}
+
+.qisi-v2 .qisi-note-cm .qisi-md-em {
+  font-style: italic;
+  color: #363b38;
+}
+
+.qisi-v2 .qisi-note-cm .qisi-md-strike {
+  text-decoration: line-through;
+  color: #848c87;
+}
+
+.qisi-v2 .qisi-note-cm .qisi-md-link {
+  color: #2c6496;
+  text-decoration: underline;
+  text-decoration-color: rgba(44, 100, 150, 0.35);
+  text-underline-offset: 2px;
+  cursor: text;
+}
+
+.qisi-v2 .qisi-note-cm .qisi-md-code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+  font-size: 0.825em;
+  color: #24322b;
+  background: #f0f2f1;
+  border: 0;
+  border-radius: 4px;
+  padding: 1.5px 4.5px;
+  overflow-wrap: break-word;
+  word-break: normal;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Blockquote */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-blockquote {
+  border-left: 3px solid #c3cbc6;
+  background: #f8faf9;
+  padding-left: 11px !important;
+  color: #525955;
+}
+
+/* Fenced Code Block with complete top/bottom rounded card caps when collapsed */
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-codeblock {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+  font-size: 0.84em;
+  line-height: 1.56;
+  background: #f6f8f7;
+  color: #24302a;
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+  border-left: 1px solid #e6e9e7;
+  border-right: 1px solid #e6e9e7;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-codeblock-first {
+  border-top: 1px solid #e6e9e7;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  padding-top: 7px !important;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-codeblock-last {
+  border-bottom: 1px solid #e6e9e7;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+  padding-bottom: 7px !important;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-fence-hidden {
+  font-size: 0;
+  line-height: 0;
+  height: 7px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden;
+  border-color: #e6e9e7;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-fence-open-hidden {
+  border-top: 1px solid #e6e9e7;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-fence-close-hidden {
+  border-bottom: 1px solid #e6e9e7;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+/* Horizontal rule */
+.qisi-v2 .qisi-note-cm .qisi-md-hr-widget {
+  display: inline-block;
+  width: 100%;
+  height: 1px;
+  vertical-align: middle;
+  background: #e2e6e3;
+  margin: 6px 0;
+}
+
+/* Tables inside Live Preview */
+.qisi-v2 .qisi-note-cm .qisi-md-table-widget {
+  margin: 6px 0;
+  cursor: pointer;
+}
+
+.qisi-v2 .qisi-note-cm .cm-line.qisi-md-table-source {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+  font-size: 0.84em;
+  background: #f8faf9;
+  color: #2b2f2d;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* Upgraded Static Markdown (.markdown) for Reference Docs & Table Previews */
+.qisi-v2 .markdown {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: var(--note-font, 15px);
+  line-height: 1.66;
+  color: #2b2f2d !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.qisi-v2 .markdown > :first-child {
+  margin-top: 0;
+}
+
+.qisi-v2 .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.qisi-v2 .markdown h1 {
+  font-size: 1.36em;
+  font-weight: 700;
+  color: #161918;
+  line-height: 1.36;
+  margin: 14px 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #ecefed;
+}
+
+.qisi-v2 .markdown h2 {
+  font-size: 1.2em;
+  font-weight: 660;
+  color: #161918;
+  line-height: 1.4;
+  margin: 14px 0 7px;
+}
+
+.qisi-v2 .markdown h3 {
+  font-size: 1.09em;
+  font-weight: 650;
+  color: #1d211f;
+  line-height: 1.44;
+  margin: 13px 0 6px;
+}
+
+.qisi-v2 .markdown h4 {
+  font-size: 1.02em;
+  font-weight: 630;
+  color: #252927;
+  line-height: 1.48;
+  margin: 10px 0 5px;
+}
+
+.qisi-v2 .markdown p {
+  margin: 0 0 9px;
+}
+
+.qisi-v2 .markdown strong {
+  font-weight: 650;
+  color: #141716;
+}
+
+.qisi-v2 .markdown em {
+  font-style: italic;
+  color: #363b38;
+}
+
+.qisi-v2 .markdown del {
+  text-decoration: line-through;
+  color: #848c87;
+}
+
+.qisi-v2 .markdown ul,
+.qisi-v2 .markdown ol {
+  padding-left: 18px;
+  margin: 6px 0 11px;
+}
+
+.qisi-v2 .markdown li {
+  line-height: 1.56;
+  margin: 6px 0;
+}
+
+.qisi-v2 .markdown li > ul,
+.qisi-v2 .markdown li > ol {
+  margin: 4px 0 4px;
+}
+
+.qisi-v2 .markdown li.md-task-item {
+  list-style: none;
+  margin-left: -18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.qisi-v2 .markdown li.md-task-item > input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 4px 0 0;
+  flex: none;
+  accent-color: #4f7b65;
+}
+
+.qisi-v2 .markdown li.md-task-item.md-task-done > span {
+  color: #848c87;
+  text-decoration: line-through;
+  text-decoration-color: #b4bcb7;
+}
+
+.qisi-v2 .markdown code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+  font-size: 0.825em;
+  color: #24322b;
+  background: #f0f2f1;
+  border: 0;
+  border-radius: 4px;
+  padding: 1.5px 4.5px;
+  overflow-wrap: break-word;
+  word-break: normal;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.qisi-v2 .markdown pre {
+  background: #f6f8f7;
+  border: 1px solid #e6e9e7;
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  line-height: 1.54;
+  margin: 8px 0 12px;
+}
+
+.qisi-v2 .markdown pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.84em;
+}
+
+.qisi-v2 .markdown blockquote {
+  border-left: 3px solid #c3cbc6;
+  background: #f8faf9;
+  margin: 8px 0 10px;
+  padding: 6px 10px 6px 12px;
+  color: #525955;
+  border-radius: 0 5px 5px 0;
+}
+
+.qisi-v2 .markdown hr {
+  border: 0;
+  border-top: 1px solid #e2e6e3;
+  margin: 12px 0;
+}
+
+.qisi-v2 .markdown a {
+  color: #2c6496 !important;
+  border-bottom: 1px solid rgba(44, 100, 150, 0.35) !important;
+}
+
+.qisi-v2 .markdown .md-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+  border: 1px solid #e2e5e3;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.qisi-v2 .markdown .md-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92em;
+  line-height: 1.5;
+  color: #2b2f2d;
+  background: #ffffff;
+}
+
+.qisi-v2 .markdown .md-table th,
+.qisi-v2 .markdown .md-table td {
+  border: 1px solid #e5e8e6;
+  padding: 6px 9px;
+  vertical-align: top;
+}
+
+.qisi-v2 .markdown .md-table th {
+  background: #f6f8f7;
+  color: #1f2421;
+  font-weight: 600;
+}
+
+.qisi-v2 #inspector-dock[data-mode="reference"] .detail-title {
+  color: #181c1a;
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 820px) {
+  .qisi-v2 #inspector-dock.qisi-reading-wide:not(.collapsed) {
+    width: calc(100% - 22px) !important;
+    max-width: calc(100% - 22px);
+  }
+  .qisi-v2 #inspector-dock[data-mode="notes"] #inspector-slot #detail-content {
+    padding: 0 !important;
+  }
+  .qisi-v2 #inspector-dock[data-mode="reference"] #inspector-slot #detail-content {
+    padding: 14px 16px 24px !important;
+  }
+  .qisi-v2 .qisi-note-card {
+    padding: 12px 14px 28px;
+    min-height: 220px;
+  }
+}

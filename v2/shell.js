@@ -28,7 +28,7 @@ function sync(){
  document.querySelector('.brand-toggle').setAttribute('aria-expanded',String(!$('sidebar').hidden));
  const dock=$('inspector-dock'),offset=state.inspectorCollapsed?0:dock.getBoundingClientRect().width;$('canvas-area').style.setProperty('--qisi-inspector-offset',offset+'px');
  const inspectorToggle=$('inspector-toggle');if(inspectorToggle)inspectorToggle.title=(state.inspectorCollapsed?'展开':'收起')+'编辑面板 · B / F4';
- if($('modal').open&&$('modal-title').textContent==='使用与数据安全'){for(const row of document.querySelectorAll('#modal-body .help-row')){const label=row.querySelector('span')?.textContent,key=row.querySelector('kbd');if(!key)continue;if(label==='选中即快速编辑 / 收起右栏')key.textContent='右侧属性 / B / F4';else if(label==='图片 / 表格 / 备注 / 属性')key.textContent='I / T / N / B';else if(label==='建立关系线 / 备注 / 外观 / 侧栏')key.textContent='R / N / B / A';else if(label==='画布、连线与节点样式')key.textContent='右键 / 菜单 / B';else if(label==='展开 / 收起')key.textContent='Space 进入编辑（或点击折点）';}}
+ if($('modal').open&&$('modal-title').textContent==='使用与数据安全'){for(const row of document.querySelectorAll('#modal-body .help-row')){const label=row.querySelector('span')?.textContent,key=row.querySelector('kbd');if(!key)continue;if(label==='选中即快速编辑 / 收起右栏')key.textContent='右侧属性 / B / F4';else if(label==='图片 / 表格 / 备注 / 属性')key.textContent='I / T / N / B';else if(label==='建立关系线 / 备注 / 外观 / 侧栏')key.textContent='Ctrl L / N / B / A';else if(label==='画布、连线与节点样式')key.textContent='右键 / 菜单 / B';else if(label==='展开 / 收起')key.textContent='Space 进入编辑（或点击折点）';}}
  if(!state.inspectorCollapsed)viewOpen(false);
 }
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(sync);}

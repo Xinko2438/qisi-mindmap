@@ -81,5 +81,8 @@ test('existing 0.14 relation-label templates round-trip through a supported temp
  const m=R.fromSpec({title:'root',children:[{title:'a',ref:'a'},{title:'b',ref:'b'}],relations:[{from:'a',to:'b',style:{labelColor:'#123456'}}]});
  assert.equal(C.requiredEditor({maps:[m]}),'0.14.0');
  const text=R.templateText(R.saveTemplate(m,'label')),raw=JSON.parse(text);
- assert.equal(raw.version,6);assert.equal(raw.minEditor,'0.16.0');assert.equal(R.parseTemplate(text).map.relations[0].style.labelColor,'#123456');
+ assert.equal(raw.version,6);assert.equal(raw.minEditor,'0.16.0');
+ const v6=JSON.stringify({...raw,minEditor:'0.14.0'});
+ assert.equal(R.parseTemplate(v6).map.relations[0].style.labelColor,'#123456');
+ assert.equal(R.parseTemplate(text).map.relations[0].style.labelColor,'#123456');
 });

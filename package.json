@@ -1,7 +1,7 @@
 {
   "name": "qisi-mindmap",
   "type": "commonjs",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Local-first mind mapping application",
   "engines": {
@@ -17,7 +17,17 @@
     "test:visual": "node tests/visual-customization-browser.cjs",
     "test:highlight": "node tests/highlight-browser.cjs",
     "test:layout-preview": "node tests/layout-preview-browser.cjs",
-    "test:layout-visibility": "node tests/layout-visibility-browser.cjs"
+    "test:layout-visibility": "node tests/layout-visibility-browser.cjs",
+    "test:unified": "node tests/unified-browser.mjs",
+    "build:notes": "node tools/build-notes.cjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "esbuild": "0.28.2"
+  }
 }

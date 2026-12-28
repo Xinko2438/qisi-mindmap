@@ -8,7 +8,7 @@ function create(api){
   if(raf)cancelAnimationFrame(raf);raf=0;previousTime=0;active=null;signature='';lastEvent=null;
   document.querySelectorAll('.drag-source,.drop-target,.drop-before,.drop-after').forEach(el=>el.classList.remove('drag-source','drop-target','drop-before','drop-after'));
   layer.replaceChildren();ghost.hidden=true;ghost.classList.remove('invalid');canvas.classList.remove('drag-preview-active');
-  $('mode-hint').hidden=!state.linkFrom;$('mode-hint').textContent=state.linkFrom?'点击另一个节点建立关系，Esc 取消':'';
+  $('mode-hint').hidden=!state.linkFrom;$('mode-hint').textContent=state.linkFrom?'点击目标节点建立关系 · 点击空白 / 右键 / Esc 取消':'';
   if(scrolled){scrolled=false;viewChanged();}
  }
  function intentAt(e,p){

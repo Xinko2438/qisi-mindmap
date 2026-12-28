@@ -1,0 +1,80 @@
+// Verify cross-feature combinations on the actual disk-backed page.
+import {strict as assert} from 'node:assert';
+import {createRequire} from 'node:module';
+import {mkdtemp,readFile} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {start} from '../local/server.mjs';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
+const dataDir=await mkdtemp(path.join(os.tmpdir(),'qisi-combined-'));
+const server=await start({port:0,dataDir});
+let browser;
+try {
+  browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_PATH || undefined});
+  const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+  const errors=[];
+  await ctx.route(url=>url.origin!==server.origin,r=>r.abort());
+  const p=await ctx.newPage();
+  p.setDefaultTimeout(15000);
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(server.origin+'/qisi');
+  await p.waitForFunction(()=>window.QisiApp && window.QisiNoteCM && window.QisiTaskMark);
+  const node=id=>p.locator('.map-node[data-id="'+id+'"]');
+  const first='organize-1', second='organize-2';
+  const canvas=p.locator('#canvas');
+  const active=async()=>p.evaluate(()=>{const s=Zhijian.getDocument();return s.maps.find(m=>m.id===s.activeId)});
+  const choose=async (field,value)=>{
+    await p.locator('[data-picker-field="node:'+field+'"]').click();
+    await p.locator('.visual-choice[data-choice-field="node:'+field+'"][data-choice-value="'+value+'"]').click();
+  };
+  await node(first).click();
+  await canvas.press('r');
+  await p.locator('#canvas.linking').waitFor();
+  await canvas.press('Escape');
+  await canvas.press('Control+l');
+  await p.locator('#canvas.linking').waitFor();
+  await canvas.press('Control+l');
+  await p.locator('#canvas.linking').waitFor({state:'hidden'});
+  console.log('PASS both relationship shortcuts');
+  await node(first).click();
+  await canvas.press('B');
+  await choose('shape','hexagon');
+  await choose('mark','todo');
+  await node(first).locator('[data-task-toggle]').click();
+  assert.equal((await active()).nodes[first].mark,'done');
+  await p.locator('#format-painter-btn').click();
+  await node(second).click();
+  assert.equal((await active()).nodes[second].shape,'hexagon');
+  console.log('PASS task badge and format painter on new shape');
+  await node(first).click();
+  await canvas.press('n');
+  const note=p.locator('#note-editor .cm-content');
+  await note.click();
+  await p.keyboard.insertText('**shared note**');
+  await p.waitForFunction(id=>Zhijian.getDocument().maps[0].nodes[id].note.includes('shared note'),first);
+  await p.waitForFunction(()=>!Zhijian.getState().dirty && document.getElementById('qisi-disk-pill').textContent.includes('硬盘直存'));
+  const saved=await (await fetch(server.origin+'/api/qisi/library')).json();
+  const disk=JSON.parse(await readFile(path.join(dataDir,'maps','map-'+saved.activeId+'.qisi.json'),'utf8'));
+  assert.deepEqual(disk.nodes[first],saved.library.maps[0].nodes[first]);
+  assert.equal(disk.nodes[first].mark,'done');
+  assert.equal(disk.nodes[second].shape,'hexagon');
+  assert(disk.nodes[first].note.includes('shared note'));
+  await p.reload();
+  await node(first).waitFor();
+  assert.deepEqual((await active()).nodes[first],disk.nodes[first]);
+  console.log('PASS Markdown + shape + task persisted and reopened');
+  await canvas.press('Control+k');
+  await p.locator('#command-input').fill('目录树');
+  await p.locator('#qisi-extra-commands button').filter({hasText:'完整'}).first().click();
+  await canvas.press('B');
+  await p.locator('[data-inspector-tab="diagram"]').click();
+  await p.locator('[data-picker-field="map:layout"]').click();
+  for (const k of ['directory-right','directory-left','timeline-h','timeline-v','fishbone-left']) {
+    await p.locator('.visual-choice[data-choice-field="map:layout"][data-choice-value="'+k+'"]').waitFor();
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS expanded and compact layout choices');
+} finally {
+  await browser?.close();
+  await server.close();
+}

@@ -28,7 +28,7 @@ function depthOf(m,id){let d=0,p=parentOf(m,id);while(p){d++;p=parentOf(m,p.id);
 function unsupportedExtension(message){const error=Error(message);error.code='QISI_UNSUPPORTED_EXTENSION';throw error;}
 function assertSupportedExtensions(raw){
  if(!raw||typeof raw!=='object')return;
- const editorAvailable=!!global.ZCore?.__qisiEditorTools;
+ const editorAvailable=!!api.__qisiEditorTools;
  if(!editorAvailable&&['layoutMode','pathMode'].some(k=>raw.appearance?.[k]!==undefined))unsupportedExtension('此导入工具不支持扩展布局，无法安全保留内容；请使用栖思页面。');
  if(!editorAvailable&&raw.appearance?.fontFamily!==undefined&&raw.appearance.fontFamily!=='auto'&&!Object.hasOwn(V.FONTS,raw.appearance.fontFamily))unsupportedExtension('此导入工具不支持扩展字体，无法安全保留内容；请使用栖思页面。');
  for(const n of Object.values(raw.nodes||{})){

@@ -1,6 +1,8 @@
 // Runs only on the local server. Remove the bootstrap before portable export.
 (() => {
 'use strict';
+const host = window.__qisiLocalHost || {};
+delete window.__qisiLocalHost;
 const state = document.getElementById('qisi-disk-state');
 const initialPayload = JSON.parse(state.textContent);
 state.remove();
@@ -224,7 +226,7 @@ function paint() {
   if (flushError && !reconciling) return notice('落盘待重试 · 点击重试','error','尚未确认写入硬盘，点击重试');
   if (inFlight || latestPending || reconciling) return notice('正在落盘…','saving','等待硬盘确认');
   if (dirty()) return notice(durable && journal ? '本机草稿 · 未落盘' : '尚未保存','saving','完成编辑后自动保存');
-  notice('硬盘直存 · '+JSON.parse(confirmed).maps.length+' 份导图','','点击查看本地保存说明');
+  notice('硬盘直存 · '+JSON.parse(confirmed).maps.length+' 份导图','',host.openFolder ? '点击打开本地导图文件夹' : '点击查看本地保存说明');
 }
 
 // A read-back can acknowledge an ambiguous PUT only when its exact contents,
@@ -701,6 +703,7 @@ function installDiskControls(btn) {
   btn.onclick = () => {
     if (diskOutdated) requestManualRefresh();
     else if (flushError) retry();
+    else if (host.openFolder) host.openFolder();
     else api.toast('导图默认保存在用户主目录的 Qisi/maps 中。迁移前请先确认所有编辑已落盘。');
   };
   const css = document.createElement('style');

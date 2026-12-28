@@ -23,7 +23,7 @@ function create(api){
   try{canvas.setPointerCapture(e.pointerId);}catch{}drag.pointerId=e.pointerId;e.preventDefault();e.stopPropagation();return true;
  }
  function move(e){if(!drag||e.pointerId!==drag.pointerId)return;if(drag.type==='toggle'){if(Math.hypot(e.clientX-drag.start.x,e.clientY-drag.start.y)>5)drag.moved=true;return;}updateLasso(e);}
- function end(e,cancel=false){if(!drag||e.pointerId!==drag.pointerId)return;const d=drag;drag=null;api.state.ignoreClickUntil=Date.now()+60;try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);}catch{}hideBox();$('mode-hint').hidden=!api.state.linkFrom;$('mode-hint').textContent=api.state.linkFrom?'点击另一个节点建立关系，Esc 取消':'';
+ function end(e,cancel=false){if(!drag||e.pointerId!==drag.pointerId)return;const d=drag;drag=null;api.state.ignoreClickUntil=Date.now()+60;try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);}catch{}hideBox();$('mode-hint').hidden=!api.state.linkFrom;$('mode-hint').textContent=api.state.linkFrom?'点击目标节点建立关系 · 点击空白 / 右键 / Esc 取消':'';
   if(cancel){api.renderMap();return;}
   if(d.type==='toggle'&&!d.moved){toggle(d.id);return;}
   if(d.type==='lasso'&&d.active){apply([...d.preview],d.preview.has(api.state.sel)?api.state.sel:[...d.preview].at(-1));return;}

@@ -4,21 +4,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, readdir, lstat, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import Core from '../src/core.js';
-import Content from '../src/content-core.js';
-import Inline from '../src/inline-core.js';
-import Visual from '../src/visual-core.js';
-import Graphics from '../src/graphics.js';
-import Relations from '../src/relations-core.js';
-import EditorTools from '../v2/editor-tools-core.js';
-import Media from '../v2/media-core.js';
-import RichText from '../v2/web-experience/text-model/rich-text-core.js';
-
-// The headless validator needs the same extension registry and order as the
-// bundled editor. Otherwise valid styled maps fail before the first render.
-EditorTools.install(Core,Visual,Graphics,Relations);
-Media.install(Core,Content,Inline);
-RichText.install();
+import model from './model.cjs';
+const {Core,Content} = model;
 
 export const maxBytes = 24 * 1024 * 1024;
 export const editor = new URL('../qisi.html', import.meta.url);
@@ -27,7 +14,7 @@ const bridge = await readFile(new URL('bridge.js', import.meta.url), 'utf8');
 const digest = text => createHash('sha256').update(text).digest('hex');
 const json = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 
-export function render(html, { library, diskVersion }) {
+export function render(html, { library, diskVersion }, { setup = '' } = {}) {
   const index = html.indexOf(seedTag);
   const end = html.indexOf('</script>', index + seedTag.length);
   if (index < 0 || end < 0) throw Error('missing seed');
@@ -45,7 +32,7 @@ export function render(html, { library, diskVersion }) {
   const state = { libraryText: JSON.stringify(library), diskVersion };
   return html.slice(0, index) + seedTag + json({...library,revision:'',writer:'',updatedAt:''}) + '</script>\n'
     + '<script id="qisi-disk-state" type="application/json">' + json(state) + '</script>\n'
-    + '<script id="qisi-disk-bridge">' + bridge + '</script>\n' + tail;
+    + '<script id="qisi-disk-bridge">' + setup + '\n' + bridge + '</script>\n' + tail;
 }
 
 async function stat(file) {
@@ -74,7 +61,14 @@ async function atomic(file, data) {
 export class Library {
   #queue = Promise.resolve();
 
-  constructor(mapsDir) {
+  // Optional host hooks deal only with legacy storage conventions. The caller
+  // owns paths and bootstrap data; the transaction and draft protocols are shared.
+  constructor(mapsDir, {bootstrap, filename, revision, validate, sort} = {}) {
+    this.bootstrap = bootstrap;
+    this.filename = filename || ((map,prev) => prev?.name ?? 'map-'+map.id+'.qisi.json');
+    this.revision = revision || ((meta,files) => digest(JSON.stringify([meta,files])));
+    this.validate = validate || (lib => Core.validateLibrary(lib));
+    this.sort = sort;
     this.dir = path.resolve(mapsDir);
     this.metaDir = path.join(this.dir, '_meta');
     this.meta = path.join(this.metaDir, 'library-meta.json');
@@ -102,13 +96,15 @@ export class Library {
       if (files.has(map.id)) throw Error('duplicate map');
       files.set(map.id,{name,map});
     }
-    const order = new Set([...meta.mapOrder, ...files.keys()]);
+    const entries = [...files.values()];
+    if (this.sort) entries.sort(this.sort);
+    const order = new Set([...meta.mapOrder, ...entries.map(entry => entry.map.id)]);
     const maps = [...order].filter(id=>files.has(id)).map(id=>files.get(id).map);
     const {schemaVersion,mapOrder,...shared} = meta;
     const library = Content.pack({...shared,maps});
-    Core.validateLibrary(library);
+    this.validate(library);
     if (Buffer.byteLength(JSON.stringify(library)) > maxBytes) throw Error('library too large');
-    const diskVersion = digest(JSON.stringify([meta,[...files.values()]]));
+    const diskVersion = this.revision(meta,entries,maps);
     return {diskVersion, library, files};
   }
 
@@ -129,7 +125,7 @@ export class Library {
     }
   }
 
-  async init() {
+  async init(initial) {
     return this.#run(async () => {
       await directory(this.dir);
       await directory(this.metaDir);
@@ -143,25 +139,43 @@ export class Library {
           for (const name of names.filter(n=>n.endsWith('.qisi.json')).sort()) {
             maps.push(await parse(path.join(this.dir,name)));
           }
-          const html = await readFile(editor,'utf8');
-          if (!html.includes(seedTag)) throw Error('missing seed');
-          const start = html.indexOf(seedTag) + seedTag.length;
-          const seed = JSON.parse(html.slice(start,html.indexOf('</script>',start)));
-          seed.libraryId = 'qisi-' + randomUUID();
-          seed.revision = randomUUID();
-          if (maps.length) {
-            seed.maps = maps;
-            seed.activeId = maps[0].id;
+          let seed = initial || await this.bootstrap?.();
+          if (!seed) {
+            const html = await readFile(editor,'utf8');
+            if (!html.includes(seedTag)) throw Error('missing seed');
+            const start = html.indexOf(seedTag) + seedTag.length;
+            seed = JSON.parse(html.slice(start,html.indexOf('</script>',start)));
+            seed.libraryId = 'qisi-' + randomUUID();
+            seed.revision = randomUUID();
           }
-          Core.validateLibrary(seed);
+          if (maps.length) {
+            seed = {...seed,maps,activeId:maps[0].id};
+          }
+          this.validate(seed);
+          seed = Content.unpack(seed);
           if (!maps.length) {
-            for (const map of seed.maps) await atomic(path.join(this.dir,'map-'+map.id+'.qisi.json'),map);
+            const names = new Set();
+            const plan = seed.maps.map(map => {
+              const file = this.#name(map);
+              if (names.has(file.toLowerCase())) throw Error('name collision');
+              names.add(file.toLowerCase());
+              return [path.join(this.dir,file),map];
+            });
+            for (const [file,map] of plan) await atomic(file,map);
           }
           await this.#writeMeta(seed);
         });
       }
       return this.#read();
     });
+  }
+
+  #name(map,prev) {
+    const name = this.filename(map,prev);
+    if (typeof name !== 'string' || !name.endsWith('.qisi.json') ||
+        /[\\/\0:]/.test(name) || path.basename(name) !== name)
+      throw Error('invalid filename');
+    return name;
   }
 
   async #writeMeta(lib) {
@@ -177,14 +191,14 @@ export class Library {
     });
   }
 
-  save(data,expected) {
+  save(data,expected,{snapshot=false}={}) {
     return this.#run(() => this.#withWriter(async markPublishing => {
       const current = await this.#read();
       if (!expected || current.diskVersion !== expected) return null;
       if (data.libraryId !== current.library.libraryId || !data.maps?.some(m=>m.id===data.activeId)) {
         throw Error('wrong library');
       }
-      Core.validateLibrary(data);
+      this.validate(data);
       const lib = Content.unpack(data);
       const ids = new Set(lib.maps.map(m=>m.id));
       const writes = [];
@@ -192,11 +206,11 @@ export class Library {
       for (const map of lib.maps) {
         const prev = current.files.get(map.id);
         if (prev && JSON.stringify(prev.map) === JSON.stringify(map)) continue;
-        // Stable filenames: renaming a topic never unlinks another map.
-        const file = prev?.name ?? 'map-' + map.id + '.qisi.json';
-        if (!prev && reserved.has(file.toLowerCase())) throw Error('name collision');
+        const file = this.#name(map,prev);
+        const sameFile = prev && !path.relative(path.join(this.dir,prev.name),path.join(this.dir,file));
+        if (!sameFile && reserved.has(file.toLowerCase())) throw Error('name collision');
         reserved.add(file.toLowerCase());
-        writes.push([path.join(this.dir,file),map]);
+        writes.push([path.join(this.dir,file),map,prev && !sameFile ? prev.name : null]);
       }
       await directory(this.trash);
       // A failed multi-file update must leave a complete, importable before-image.
@@ -205,15 +219,19 @@ export class Library {
       await atomic(recovery,current.library);
       if ((await this.#read()).diskVersion !== expected) return null;
       markPublishing();
-      for (const [file,map] of writes) await atomic(file,map);
+      for (const [file,map,oldName] of writes) {
+        await atomic(file,map);
+        if (oldName) await unlink(path.join(this.dir,oldName));
+      }
       for (const [id,{name}] of current.files) {
-        if (!ids.has(id)) await rename(path.join(this.dir,name),path.join(this.trash,randomUUID()+'.qisi.json'));
+        if (!ids.has(id)) await rename(path.join(this.dir,name),path.join(this.trash,randomUUID()+'__'+name));
       }
       await this.#writeMeta(lib);
       const saved = await this.#read();
       if (!isDeepStrictEqual(Content.unpack(saved.library), lib)) {
         throw Error('disk contents diverged');
       }
+      if (snapshot) return saved;
       return {ok:true,diskVersion:saved.diskVersion,mapCount:saved.library.maps.length};
     }));
   }
