@@ -69,16 +69,22 @@ test('copying a library preserves IDs, notes and revision; a fresh directory is 
   const map=library.maps[0];
   const text='if(text.length>4000000) const drafts=new Map();let sourceTimer=null; </script><script>alert(1)</script>';
   map.nodes[map.rootId].note=text;
+  map.nodes[map.rootId].textRuns=[{start:0,end:1,style:{fontWeight:600,textColor:'#468157'}}];
+  map.nodes[map.rootId].fontFamily='yahei';
+  map.appearance.layoutMode='timeline-v';
+  library.minEditor='0.16.0';
   assert.equal((await put(library,diskVersion)).status,200);
   const html=await (await fetch(origin+'/qisi')).text();
   assert(!html.includes('<script>alert(1)</script>'));
   const state=JSON.parse(html.match(/<script id="qisi-disk-state" type="application\/json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(JSON.parse(state.libraryText).maps[0].nodes[map.rootId].note,text);
+  assert.deepEqual(JSON.parse(state.libraryText).maps[0],map);
   const target=path.join(root,'new machine');
   await cp(dataDir,target,{recursive:true});
   const moved=await launch(target),fresh=await launch(path.join(root,'fresh'));
   const load=async server=>(await fetch(server.origin+'/api/qisi/library')).json();
   assert.deepEqual(await load(moved),await get());
+  assert.deepEqual((await load(moved)).library.maps[0],map);
   assert.notEqual((await load(fresh)).library.libraryId,library.libraryId);
 });
 

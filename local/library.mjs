@@ -6,6 +6,19 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import Core from '../src/core.js';
 import Content from '../src/content-core.js';
+import Inline from '../src/inline-core.js';
+import Visual from '../src/visual-core.js';
+import Graphics from '../src/graphics.js';
+import Relations from '../src/relations-core.js';
+import EditorTools from '../v2/editor-tools-core.js';
+import Media from '../v2/media-core.js';
+import RichText from '../v2/web-experience/text-model/rich-text-core.js';
+
+// The headless validator needs the same extension registry and order as the
+// bundled editor. Otherwise valid styled maps fail before the first render.
+EditorTools.install(Core,Visual,Graphics,Relations);
+Media.install(Core,Content,Inline);
+RichText.install();
 
 export const maxBytes = 24 * 1024 * 1024;
 export const editor = new URL('../qisi.html', import.meta.url);

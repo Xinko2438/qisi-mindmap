@@ -6,7 +6,9 @@
 
 ## 快速开始
 
-**Windows x64 推荐用便携版。** 从 [Releases](https://github.com/Xinko2438/qisi-mindmap/releases) 下载 `Qisi-Windows-x64.zip`，完整解压，双击 `Start-Qisi.cmd`。便携版自带运行环境，可离线使用。保留启动窗口，浏览器会自动打开。编辑完确认顶栏显示“硬盘直存”，再关闭启动窗口。
+**Windows x64 推荐用便携版。** 从 [最新发布](https://github.com/Xinko2438/qisi-mindmap/releases/latest) 下载 `Qisi-Windows-x64.zip`，完整解压，双击 `Start-Qisi.cmd`。便携版自带运行环境，可离线使用。保留启动窗口，浏览器会自动打开。编辑完确认顶栏显示“硬盘直存”，再关闭启动窗口。
+
+使用富文本、扩展字体、布局或表格主题的图库请使用 **v1.1.1 或更新版本**。v1.1.0 的本地服务可能拒绝这些数据。请保留原图库，用新版打开。
 
 - **从源码启动**：Windows 也可下载仓库 ZIP 并解压后双击同一个文件。如没有 Node.js 18+，启动器会联网获取指定版本的 Windows x64 运行组件及许可，核对 SHA-256 后放在当前文件夹的 `runtime` 中。不会修改系统 PATH。若下载受限，请选便携包。
 - **其他系统**：安装 Node.js 18+，进入解压目录运行 `npm start` 或 `node local/start.mjs`。无需 `npm install`。加上 `--no-open` 可只启动服务。
