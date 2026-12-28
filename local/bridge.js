@@ -3,6 +3,8 @@
 'use strict';
 const host = window.__qisiLocalHost || {};
 delete window.__qisiLocalHost;
+const updater = window.__qisiUpdate;
+delete window.__qisiUpdate;
 const state = document.getElementById('qisi-disk-state');
 const initialPayload = JSON.parse(state.textContent);
 state.remove();
@@ -348,9 +350,17 @@ async function flushNext() {
   try {
     if (!knownDiskVersion) throw Error('missing version');
     const res = await fetch('/api/qisi/library',{
-      method:'PUT',headers:{'Content-Type':'text/plain;charset=utf-8','X-Qisi-Base-Version':knownDiskVersion},
+      method:'PUT',headers:{'Content-Type':'text/plain;charset=utf-8','X-Qisi-Base-Version':knownDiskVersion,
+        ...(updater ? {'X-Qisi-Client':updater.version} : {})},
       body:payload, signal:AbortSignal.timeout(20000)
     });
+    if (res.status===412) {
+      inFlight=null;
+      latestPending ??= payload;
+      diskOutdated=true;
+      capture();
+      return;
+    }
     if (!res.ok) throw Error('save rejected');
     const data = await res.json();
     if (!data.ok || !data.diskVersion) throw Error('missing acknowledgement');
@@ -742,5 +752,12 @@ window.addEventListener('load', () => {
   `;
   document.head.append(style);
   installDiskControls(pill);
+  updater?.mount(pill, () => {
+    capture();
+    if (!api || api.state.dirty || api.state.viewTimer || api.state.pointer || editing() ||
+        dirty() || !durable || reloading || diskOutdated || flushError || inFlight || latestPending ||
+        uncertain || reconciling || document.querySelector('dialog[open]')) return null;
+    return sequence + ':' + generation + ':' + knownDiskVersion;
+  });
 },{once:true});
 })();

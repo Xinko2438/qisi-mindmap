@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { Library, editor, maxBytes, render } from './library.mjs';
+import * as baseModule from './library.mjs';
+import { Updates } from './updates.mjs';
 
 export const defaultPort = 47831;
 export const defaultData = () => path.join(homedir(), 'Qisi');
@@ -19,12 +21,18 @@ async function body(req) {
 }
 
 // Keep this server local: no static file handler, arbitrary paths or CORS.
-export async function start({port=defaultPort, dataDir=defaultData()}={}) {
+export async function start({port=defaultPort, dataDir=defaultData(), updates=port!==0}={}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535 || (port && port < 1024))
     throw Error('invalid port');
   if (!path.isAbsolute(dataDir)) throw Error('an absolute data directory is required');
   const library = new Library(path.join(dataDir,'maps'));
   const html = await readFile(editor,'utf8');
+  const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
+  const base={mod:baseModule,store:library,html,version};
+  const updater=updates ? new Updates({
+    ...(typeof updates==='object'?updates:{}),base,
+    load:(mod,html,version)=>({mod,html,version,store:new mod.Library(path.join(dataDir,'maps'))})
+  }) : null;
   let authority, libraryId, ready = false;
   const server = http.createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
@@ -45,19 +53,25 @@ export async function start({port=defaultPort, dataDir=defaultData()}={}) {
     }
     if (!ready) return send(503,{error:'starting'});
     try {
+      if (updater && req.method==='POST' && req.url.startsWith('/api/qisi/update/')) {
+        if (req.headers.origin!==origin) return send(403,{error:'invalid_origin'});
+        const [code,result]=await updater.request(req.headers,req.url.slice('/api/qisi/update/'.length));
+        return send(code,result);
+      }
       if (req.method === 'GET') {
         if (req.url === '/') {
           res.writeHead(302,{Location:'/qisi'});
           return res.end();
         }
-        if (req.url === '/api/qisi/health') return send(200,{service:'qisi-local',ready,libraryId});
-        if (req.url === '/qisi' || req.url === '/qisi/') {
-          const page = render(html,await library.read());
+        if (req.url === '/api/qisi/health') return send(200,{service:'qisi-local',ready,libraryId,version:updater?.version||version});
+        const pageURL=new URL(req.url,origin);
+        if (pageURL.pathname === '/qisi' || pageURL.pathname === '/qisi/') {
+          const page = updater ? await updater.page(pageURL.searchParams.get('trial')) : render(html,await library.read());
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
           return res.end(page);
         }
         if (req.url === '/api/qisi/version' || req.url === '/api/qisi/library') {
-          const {diskVersion,library:lib} = await library.read();
+          const {diskVersion,library:lib} = await (updater?.active || base).store.read();
           return send(200,{diskVersion,mapCount:lib.maps.length,activeId:lib.activeId,
             ...(req.url.endsWith('/library') ? {library:lib} : {})});
         }
@@ -70,11 +84,13 @@ export async function start({port=defaultPort, dataDir=defaultData()}={}) {
         let data;
         try { data = await body(req); }
         catch { return send(400,{error:'invalid_payload'}); }
-        const result = await library.save(data,base);
+        const result = updater ? await updater.write(req.headers['x-qisi-client'],app=>app.store.save(data,base))
+                               : await library.save(data,base);
         return result ? send(200,result) : send(409,{error:'disk_version_conflict'});
       }
       return send(404,{error:'not_found'});
-    } catch {
+    } catch (error) {
+      if (error.reason==='stale') return send(412,{error:'new_editor'});
       return send(500,{error:'library_unavailable'});
     }
   });
@@ -91,6 +107,7 @@ export async function start({port=defaultPort, dataDir=defaultData()}={}) {
     const initial = await library.init();
     libraryId = initial.library.libraryId;
     render(html,initial);
+    await updater?.init();
     ready = true;
   } catch (error) {
     await close();

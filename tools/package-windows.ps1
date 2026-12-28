@@ -14,6 +14,7 @@ if (Test-Path -LiteralPath $OutputFile) {throw "Output already exists: $OutputFi
 $inputs = @(
     'qisi.html', 'Start-Qisi.cmd', 'README.md', 'LICENSE', 'package.json',
     'local/start.mjs', 'local/server.mjs', 'local/library.mjs', 'local/bridge.js', 'local/model.cjs',
+    'local/updates.mjs', 'local/update-format.mjs', 'local/update-ui.js',
     'src/core.js', 'src/relations-core.js', 'src/content-core.js', 'src/inline-core.js', 'src/visual-core.js',
     'src/graphics.js', 'src/preview-core.js', 'v2/editor-tools-core.js', 'v2/media-core.js',
     'v2/web-experience/text-model/rich-text-core.js',
