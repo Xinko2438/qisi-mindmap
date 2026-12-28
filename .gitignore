@@ -1,0 +1,8 @@
+/runtime/
+/maps/
+/node_modules/
+/dist/
+*.qisi.json
+*.zhijian.json
+*.log
+.env

@@ -1,0 +1,3 @@
+# Reproducible HTML build and byte-for-byte FILES.sha256 on all platforms.
+* -text
+*.cmd whitespace=cr-at-eol

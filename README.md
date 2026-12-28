@@ -2,7 +2,27 @@
 
 一款本地优先的思维导图工作台。使用和再分发遵循 [MIT 许可证](LICENSE)。
 
-栖思是一个本地运行的思维导图网页，提供节点编辑、关系线、图文内容、导图备份与导入导出。使用桌面浏览器打开 `qisi.html` 即可体验，无需服务器或账号。
+栖思提供节点编辑、关系线、图文内容、导图备份与导入导出。可在个人电脑上独立运行，无需账号、数据库或云服务。
+
+## 快速开始
+
+**Windows x64 推荐用便携版。** 从 [Releases](https://github.com/Xinko2438/qisi-mindmap/releases) 下载 `Qisi-Windows-x64.zip`，完整解压，双击 `Start-Qisi.cmd`。便携版自带运行环境，可离线使用。保留启动窗口，浏览器会自动打开。编辑完确认顶栏显示“硬盘直存”，再关闭启动窗口。
+
+- **从源码启动**：Windows 也可下载仓库 ZIP 并解压后双击同一个文件。如没有 Node.js 18+，启动器会联网获取指定版本的 Windows x64 运行组件及许可，核对 SHA-256 后放在当前文件夹的 `runtime` 中。不会修改系统 PATH。若下载受限，请选便携包。
+- **其他系统**：安装 Node.js 18+，进入解压目录运行 `npm start` 或 `node local/start.mjs`。无需 `npm install`。加上 `--no-open` 可只启动服务。
+- **仅用浏览器**：双击 `qisi.html` 仍能直接编辑。此模式由浏览器暂存数据，和硬盘直存模式的图库相互独立。原有导图请先在旧页面导出 JSON，再到新页面导入。
+
+默认入口为 [本机栖思](http://127.0.0.1:47831/qisi)。自带的小程序只监听本机回环地址，负责读写导图文件和检查保存冲突。可选环境变量 `QISI_PORT` 指定空闲端口，`QISI_DATA_DIR` 指定数据目录的绝对路径。若端口被其他应用占用，栖思会提示冲突。
+
+## 换电脑、升级和找回草稿
+
+1. 导图默认保存在当前用户主目录下的 `Qisi/maps`。Windows 可在资源管理器地址栏输入 `%USERPROFILE%\Qisi`。每张导图一个 `.qisi.json` 文件，顺序、模板和快照存放在 `_meta`，已移除的图存放在 `_trash`。
+2. **换电脑**：先在原电脑处理尚未落盘的草稿，等到“硬盘直存”再停止栖思。把整个 `Qisi` 数据目录（含 `maps/_meta`）复制到新电脑的用户主目录，然后启动新版。新电脑已有资料时，先导出 JSON 再合并导入，避免覆盖。也可以把新复制的目录单独指定为 `QISI_DATA_DIR`。软件包不会自动包含个人资料。
+3. **升级**：停止旧程序，再把新包解压到另一个文件夹启动即可。打开中的页面需要重新加载才会使用新版。
+4. **草稿和冲突**：未确认的编辑按窗口保存在本机浏览器中。请使用同一浏览器配置、同一地址和端口重开，点“草稿”比较具体变化，按需“恢复为副本”。只改变缩放、平移不会产生内容草稿。另一窗口更新同一张图时，旧窗口会暂停覆盖。若只增加新图，核对已有内容后可继续保存。未完成的表格可以复制原文保留。
+5. **异常中断**：写入前会在 `maps/_meta/before-save.zhijian.json` 保存上一版完整资料库。遇到写入中断或残留的 `writing.lock` 时，请先关掉相关实例，完整复制数据目录，再用全新目录启动，导入上一次备份并核对。不要把同一份目录同时交给其他程序写入。
+
+草稿保存在浏览器，清空浏览数据、换浏览器或换设备都可能使它不可见。意外断电、强行结束程序或浏览器存储被禁用时，最后一笔不一定能保留。
 
 ## 数据与隐私
 
@@ -12,7 +32,9 @@
 
 需要 Node.js 18+。运行 `npm run build` 生成本目录的 `qisi.html`；当现有页面与新生成内容不同时默认拒绝覆盖，确认后可运行 `node build.cjs --force`。`npm test` 运行本地逻辑与候选检查。浏览器测试另需 Playwright 与浏览器，设置 `PLAYWRIGHT_PATH` 和 `BROWSER_PATH` 后运行 `npm run test:browser`。
 
-本次仅验证本机 Windows、Node 和隔离 Chromium 浏览器的部分流程；非 Chromium 浏览器、其他操作系统、原生系统保存对话框、剪贴板及中文输入法尚未完整验证。`tools/zhijian.cjs` 当前作为构建依赖保留，其独立 CLI 是旧版枝间，不是栖思 CLI。
+运行 `npm run test:local` 检查并发和迁移，`npm run test:drafts` 验证浏览器草稿保护与重开恢复。后者沿用上面的 Playwright 配置。运行 `node tools/manifest.cjs` 可以从 Git 记录的文件重新生成校验清单。Windows x64 下运行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/package-windows.ps1` 生成 `dist/Qisi-Windows-x64.zip`。打包脚本仅收录运行必需的公开文件，运行组件的版本和校验值见 `tools/windows-runtime.ps1`。
+
+本次验证使用 Windows、Node 和隔离 Chromium 浏览器。非 Chromium 浏览器、其他操作系统、原生系统保存对话框、剪贴板及中文输入法尚未完整验证。`tools/zhijian.cjs` 当前作为构建依赖保留，其独立 CLI 是旧版枝间，不是栖思 CLI。
 
 ## 许可证
 
