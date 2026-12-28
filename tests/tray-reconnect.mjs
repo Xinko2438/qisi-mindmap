@@ -62,7 +62,7 @@ try{
   const read=async()=> (await(await fetch(origin+'/api/qisi/library')).json()).library.maps[0].nodes['organize-1'].title;
   await until(async()=>await read()===title);
   assert.equal(await page.evaluate(()=>window.beforeRestart),true);
-  await page.locator('#qisi-disk-pill').filter({hasText:'硬盘直存'}).waitFor();
+  await page.locator('#qisi-disk-pill').filter({hasText:'硬盘直存'}).waitFor({state:'attached'});
   await page.reload();
   await page.locator('.map-node[data-id="organize-1"]').filter({hasText:title}).waitFor();
   console.log('PASS client recovers its own service, browser saves pending edit and reopens');

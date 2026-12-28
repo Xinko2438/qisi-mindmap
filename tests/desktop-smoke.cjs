@@ -26,14 +26,16 @@ async function launch(port,from){
  d=ctx.pages()[0]||await ctx.waitForEvent('page');
  d.setDefaultTimeout(12000);
  d.on('pageerror',e=>console.log('page error',e.message));
- try{await d.waitForURL(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});await d.locator('#qisi-win-controls').waitFor();await d.locator('#qisi-disk-pill').waitFor()}
+ try{await d.waitForURL(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});await d.locator('#qisi-win-controls').waitFor();await d.locator('#qisi-disk-pill').waitFor({state:'attached'})}
  catch(e){console.log('startup',d.url(),(await d.locator('body').innerText()).slice(0,120));throw e}
  assert.equal(await d.locator('[title="在浏览器打开"]').count(),1);
  assert.equal(await d.locator('#qisi-disk-pill').getAttribute('title'),'点击打开本地导图文件夹');
  assert.equal(await d.locator('.topbar #format-painter-btn,.topbar #qisi-update').count(),0);
  await d.locator('#qisi-settings').click();
  await d.locator('#qisi-settings-panel #qisi-update').waitFor();
- assert.equal(await d.locator('#qisi-settings-panel button').count(),2);
+ assert.equal(await d.locator('.topbar .qisi-disk-pill').count(),0);
+ await d.locator('#qisi-settings-panel #qisi-folder').waitFor();
+ await d.locator('#qisi-save-status').waitFor();
  await d.keyboard.press('Escape');
  await d.locator('#qisi-settings-panel').waitFor({state:'hidden'});
  console.log('native ready',port);
@@ -51,7 +53,7 @@ async function close(){
  browser=await chromium.launch({executablePath:process.env.BROWSER_PATH,headless:true});
  const b=await browser.newPage({viewport:{width:1340,height:800}});
  await b.goto(origin+'/');
- await b.locator('#qisi-disk-pill').waitFor();
+ await b.locator('#qisi-disk-pill').waitFor({state:'attached'});
  const before=await b.evaluate(()=>Zhijian.getState().view);
  await edit(d,1,'from native');await expect(b,1,'from native');
  await edit(b,2,'from browser');await expect(d,2,'from browser');
