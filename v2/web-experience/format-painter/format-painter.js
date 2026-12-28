@@ -1,4 +1,4 @@
-/* Interactive Format Painter (格式刷): single-click brush, double-click continuous lock,
+/* Interactive Format Painter (格式刷): one-shot and continuous modes,
    right-click menu, Ctrl+K palette, and Ctrl+Shift+C / V shortcuts. Zero src/ edits required. */
 (function (global) {
   'use strict';
@@ -9,7 +9,6 @@
   var api = null;
   var mode = null; // null | 'once' | 'locked'
   var clipboard = null; // { kind: 'node'|'relation', style: {...} }
-  var activatedAt = 0;
   var pointerState = null;
   var blankDown = null;
   var hoverNodeId = null;
@@ -151,14 +150,8 @@
   }
 
   function syncUi() {
-    var btn = $('format-painter-btn');
     var canvas = $('canvas');
     var hint = ensureHintElement();
-    if (btn) {
-      btn.setAttribute('aria-pressed', mode ? 'true' : 'false');
-      if (mode) btn.setAttribute('data-painter-mode', mode);
-      else btn.removeAttribute('data-painter-mode');
-    }
     if (canvas) {
       canvas.classList.toggle('qisi-format-painting', !!mode);
     }
@@ -169,10 +162,10 @@
       } else {
         hint.hidden = false;
         hint.textContent = mode === 'locked'
-          ? '连续格式刷已锁定：依次点击多个目标涂刷 · Esc 或再点按钮退出'
+          ? '连续格式刷已锁定：依次点击多个目标涂刷 · Esc 退出'
           : (clipboard && clipboard.kind === 'relation'
             ? '格式刷：点击目标关系线涂刷样式 · Esc 退出'
-            : '格式刷：点击目标节点涂刷样式（双击按钮连续刷 · Esc 退出）');
+            : '格式刷：点击目标节点涂刷样式（Esc 退出）');
       }
     }
     if (!mode) clearHover();
@@ -197,7 +190,6 @@
     }
     clipboard = sample;
     mode = requestedMode === 'locked' ? 'locked' : 'once';
-    activatedAt = Date.now();
     syncUi();
     return true;
   }
@@ -344,36 +336,7 @@
     });
   }
 
-  function bindToolbarAndMenu() {
-    var btn = $('format-painter-btn');
-    if (btn) {
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!mode) {
-          activate(e.detail >= 2 ? 'locked' : 'once');
-          return;
-        }
-        if (mode === 'once' && (e.detail >= 2 || (Date.now() - activatedAt < 380))) {
-          mode = 'locked';
-          syncUi();
-          return;
-        }
-        cancel(true);
-      });
-
-      btn.addEventListener('dblclick', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!mode) {
-          activate('locked');
-        } else if (mode === 'once') {
-          mode = 'locked';
-          syncUi();
-        }
-      });
-    }
-
+  function bindPainterMenu() {
     var menu = $('popup-menu');
     if (menu) {
       new MutationObserver(function () {
@@ -407,10 +370,11 @@
           return b;
         }
 
-        var brushItem = makeItem('格式刷', '单击 / 双击连刷', false, function () { activate('once'); });
+        var brushItem = makeItem('格式刷', '', false, function () { activate('once'); });
         var copyItem = makeItem('复制节点样式', 'Ctrl Shift C', false, copyStyleCommand);
         var pasteItem = makeItem('粘贴节点样式', 'Ctrl Shift V', !clipboard || clipboard.kind !== 'node', pasteStyleCommand);
-        appearanceItem.after(brushItem, copyItem, pasteItem);
+        var repeat = makeItem('连续格式刷', 'Esc 退出', false, function () { activate('locked'); });
+        appearanceItem.after(brushItem, repeat, copyItem, pasteItem);
 
         var rect = menu.getBoundingClientRect();
         if (rect.bottom > global.innerHeight - 8) {
@@ -426,7 +390,7 @@
     if (!input || !list) return;
 
     var PALETTE_ITEMS = [
-      ['格式刷（点选涂刷节点样式）', '单击一次 / 双击连刷', function () { activate('once'); }],
+      ['格式刷（点选涂刷节点样式）', '单次', function () { activate('once'); }],
       ['连续格式刷（锁定连刷多节点）', 'Esc 退出', function () { activate('locked'); }],
       ['复制节点样式', 'Ctrl Shift C / Ctrl Alt C', copyStyleCommand],
       ['粘贴节点样式', 'Ctrl Shift V / Ctrl Alt V', pasteStyleCommand]
@@ -517,7 +481,7 @@
   hookFeatures();
   global.addEventListener('load', function () {
     bindCanvasListeners();
-    bindToolbarAndMenu();
+    bindPainterMenu();
     syncUi();
   }, { once: true });
 

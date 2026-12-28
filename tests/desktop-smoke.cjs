@@ -30,6 +30,12 @@ async function launch(port,from){
  catch(e){console.log('startup',d.url(),(await d.locator('body').innerText()).slice(0,120));throw e}
  assert.equal(await d.locator('[title="在浏览器打开"]').count(),1);
  assert.equal(await d.locator('#qisi-disk-pill').getAttribute('title'),'点击打开本地导图文件夹');
+ assert.equal(await d.locator('.topbar #format-painter-btn,.topbar #qisi-update').count(),0);
+ await d.locator('#qisi-settings').click();
+ await d.locator('#qisi-settings-panel #qisi-update').waitFor();
+ assert.equal(await d.locator('#qisi-settings-panel button').count(),2);
+ await d.keyboard.press('Escape');
+ await d.locator('#qisi-settings-panel').waitFor({state:'hidden'});
  console.log('native ready',port);
  return origin;
 }

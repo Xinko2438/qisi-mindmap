@@ -19,7 +19,7 @@ async function run(name,fn) {
   const open=async()=>{
     await p.goto(app.origin+'/');
     await node.waitFor();
-    await status.waitFor();
+    await status.waitFor({state:'attached'});
   };
   try {
     await fn({...f,app,p,open,read,status,node});
@@ -33,13 +33,14 @@ async function run(name,fn) {
 try {
   await run('prompt, edit guard, one click, version change, files and preferences survive',async ({p,open,node,status,read,app,dataDir})=>{
     await open();
-    await status.filter({hasText:'更新到 v20.0.0'}).waitFor();
+    await status.filter({hasText:'更新到 v20.0.0'}).waitFor({state:'attached'});
+    await p.locator('#qisi-settings.has-update').waitFor();
     const key=await p.evaluate(()=>Zhijian.getState().storageKey);
     await p.evaluate(k=>localStorage.setItem(k+':test-preference','kept'),key);
     await node.dblclick();
     const edit=p.locator('#inline-editor');
     await edit.fill('升级前最后一笔');
-    await status.click();
+    await p.locator('#qisi-settings').click();await status.click();
     await p.locator('#qisi-update-dialog').filter({hasText:'正在编辑'}).waitFor();
     await p.keyboard.press('Escape');
     if(await edit.isVisible())await edit.press('Enter');
@@ -48,7 +49,7 @@ try {
     assert.equal(before.library.maps[0].nodes['organize-1'].title,'升级前最后一笔');
     const meta=path.join(dataDir,'maps','_meta','library-meta.json');
     const raw=await fs.readFile(meta);
-    await status.click();
+    await p.locator('#qisi-settings').click();await status.click();
     await p.locator('body[data-upgrade-proof="20"]:not([inert])').waitFor();
     await p.waitForURL(app.origin+'/');
     assert((await node.textContent()).includes('升级前最后一笔'));
@@ -64,11 +65,11 @@ try {
   });
   await run('edit during transfer cancels activation',async ({p,open,node,status,feed,read})=>{
     await open();
-    await status.filter({hasText:'更新到 v20.0.0'}).waitFor();
+    await status.filter({hasText:'更新到 v20.0.0'}).waitFor({state:'attached'});
     let release;
     feed.gate=new Promise(resolve=>{release=resolve});
     try {
-      await status.click();await node.dblclick();await p.locator('#inline-editor').fill('下载期间的新输入');
+      await p.locator('#qisi-settings').click();await status.click();await node.dblclick();await p.locator('#inline-editor').fill('下载期间的新输入');
     } finally {release();}
     await p.locator('#qisi-update-dialog').filter({hasText:'暂停切换'}).waitFor();
     assert.equal(await p.locator('body').getAttribute('data-upgrade-proof'),null);
@@ -84,9 +85,9 @@ try {
     });
     feed.version='21.0.0';
     await open();
-    await status.filter({hasText:'更新到 v21.0.0'}).waitFor();
+    await status.filter({hasText:'更新到 v21.0.0'}).waitFor({state:'attached'});
     const before=await read();
-    await status.click();
+    await p.locator('#qisi-settings').click();await status.click();
     await p.locator('#qisi-update-dialog').filter({hasText:'已回到可用版本'}).waitFor();
     assert(await p.evaluate(()=>!!window.QisiApp));
     assert.deepEqual(before,await read());
@@ -94,8 +95,8 @@ try {
   await run('source edits protected, including unpublished higher local version',async ({p,open,root,status})=>{
     await fs.appendFile(path.join(root,'qisi.html'),'<!-- private change -->');
     await open();
-    await status.filter({hasText:'已保护'}).waitFor();
-    await status.click();
+    await status.filter({hasText:'已保护'}).waitFor({state:'attached'});
+    await p.locator('#qisi-settings').click();await status.click();
     await p.locator('#qisi-update-dialog').filter({hasText:'已阻止覆盖'}).waitFor();
     assert.equal(await p.locator('#qisi-update-dialog .apply').count(),0);
   });

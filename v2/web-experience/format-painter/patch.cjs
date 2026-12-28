@@ -10,9 +10,6 @@ const vm = require('node:vm');
 const HERE = __dirname;
 const MODULE_ID = 'qisi-format-painter';
 const STYLE_ID = 'qisi-format-painter-css';
-const BRUSH_SYMBOL = '<symbol id="i-brush" viewBox="0 0 24 24"><path d="m18.5 3.5 2 2L12 14l-2-2 8.5-8.5ZM9.2 12.8l2 2c-.6 1.8-1.6 3.7-4.7 4.4.5-1.3.4-2.4-.2-3.1-.7-.6-1.8-.7-3.1-.2.7-3.1 2.6-4.1 4.4-4.7l1.6 1.6Z"/></symbol>';
-const TOPBAR_BUTTON = '<button id="format-painter-btn" class="icon-button qisi-format-painter-btn" type="button" title="格式刷：单击刷一次，双击连续刷 · Ctrl Shift C" aria-label="格式刷" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-brush"/></svg></button>';
-
 const read = file => fs.readFileSync(path.join(HERE, file), 'utf8');
 const escapeScript = s => s.replace(/<\/script/gi, '<\\/script');
 const escapeStyle = s => s.replace(/<\/style/gi, '<\\/style');
@@ -56,23 +53,7 @@ function patchWithDetails(input) {
     '<style id="' + STYLE_ID + '">' + css + '</style>\n</head>\n<body class="qisi-v2">'
   );
 
-  // 2. Register brush SVG icon symbol after i-redo.
-  const SYMBOL_ANCHOR = '<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H11a7 7 0 0 0 0 14" transform="translate(-1,-2)"/></symbol>';
-  replaceUnique(
-    'inject i-brush svg symbol',
-    SYMBOL_ANCHOR,
-    SYMBOL_ANCHOR + BRUSH_SYMBOL
-  );
-
-  // 3. Add #format-painter-btn right next to Undo/Redo in the topbar.
-  const REDO_BTN_ANCHOR = '<button id="redo-btn" class="icon-button" data-action="redo" title="重做 · Ctrl Shift Z" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button></div>';
-  replaceUnique(
-    'add format-painter button to qisi-top-tools',
-    REDO_BTN_ANCHOR,
-    '<button id="redo-btn" class="icon-button" data-action="redo" title="重做 · Ctrl Shift Z" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button>' + TOPBAR_BUTTON + '</div>'
-  );
-
-  // 4. Inject format-painter runtime right before qisi-editor-tools-ui (capture-phase shortcuts & portable export).
+  // 2. Inject format-painter runtime right before qisi-editor-tools-ui (capture-phase shortcuts & portable export).
   const RUNTIME_ANCHOR = '<script id="qisi-editor-tools-ui">';
   replaceUnique(
     'inject format-painter runtime',

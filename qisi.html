@@ -1229,35 +1229,7 @@ body.qisi-v2{--qisi-inspector-surface:#f6f7f4;--qisi-inspector-border:#e6e8e3;--
   }
 }
 </style>
-<style id="qisi-format-painter-css">/* Interactive Format Painter controls, cursor feedback, and hover highlight. */
-.qisi-v2 .qisi-format-painter-btn {
-  position: relative;
-}
-
-.qisi-v2 .qisi-format-painter-btn[aria-pressed="true"] {
-  background: #eaf6ef;
-  color: #1f7a4d;
-  box-shadow: inset 0 0 0 1px #9fd0b5;
-}
-
-.qisi-v2 .qisi-format-painter-btn[aria-pressed="true"]:hover:not(:disabled) {
-  background: #dff1e7;
-  color: #17603b;
-}
-
-.qisi-v2 .qisi-format-painter-btn[data-painter-mode="locked"]::after {
-  content: "";
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #1f7a4d;
-  pointer-events: none;
-}
-
-.qisi-v2 #canvas.qisi-format-painting {
+<style id="qisi-format-painter-css">.qisi-v2 #canvas.qisi-format-painting {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='m18.5 3.5 2 2L12 14l-2-2 8.5-8.5Z' fill='%23ffffff' stroke='%231F7A4D' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M9.2 12.8l2 2c-.6 1.8-1.6 3.7-4.7 4.4.5-1.3.4-2.4-.2-3.1-.7-.6-1.8-.7-3.1-.2.7-3.1 2.6-4.1 4.4-4.7l1.6 1.6Z' fill='%23eaf6ef' stroke='%231F7A4D' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E") 4 20, crosshair;
 }
 
@@ -1304,7 +1276,7 @@ body.qisi-v2{--qisi-inspector-surface:#f6f7f4;--qisi-inspector-border:#e6e8e3;--
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5-11 11H4v-5L15 4ZM13 6l5 5"/></symbol>
 <symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h10a7 7 0 0 1 0 14" transform="translate(1,-2)"/></symbol>
-<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H11a7 7 0 0 0 0 14" transform="translate(-1,-2)"/></symbol><symbol id="i-brush" viewBox="0 0 24 24"><path d="m18.5 3.5 2 2L12 14l-2-2 8.5-8.5ZM9.2 12.8l2 2c-.6 1.8-1.6 3.7-4.7 4.4.5-1.3.4-2.4-.2-3.1-.7-.6-1.8-.7-3.1-.2.7-3.1 2.6-4.1 4.4-4.7l1.6 1.6Z"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H11a7 7 0 0 0 0 14" transform="translate(-1,-2)"/></symbol>
 <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
 <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 16V3m-4 4 4-4 4 4M4 16v5h16v-5"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/></symbol>
@@ -1323,7 +1295,7 @@ body.qisi-v2{--qisi-inspector-surface:#f6f7f4;--qisi-inspector-border:#e6e8e3;--
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3V5Z"/></symbol>
 <symbol id="i-sibling" viewBox="0 0 24 24"><path d="M5 3v18M5 8h13M5 17h13m-4-4 4 4-4 4"/></symbol>
 <symbol id="i-style" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="8" cy="18" r="2" fill="white"/></symbol></defs></svg>
-<header class="topbar qisi-topbar"><div class="qisi-brand-lockup"><button class="brand brand-toggle" data-action="toggle-sidebar" aria-label="栖思：展开或收起导航" title="导航 · A"><img class="qisi-brand-mark" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22mint%22%20x1%3D%2218%22%20y1%3D%2219%22%20x2%3D%2245%22%20y2%3D%2247%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20stop-color%3D%22%23afd7c1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2378ad96%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke%3D%22%23536d61%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22m31%2013%201%208M47%2022l-6%204M48%2040l-6-3M39%2048l-3-6M24%2048l3-6M14%2038l8-3M16%2023l7%204%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%229.2%22%20fill%3D%22url(%23mint)%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%227.5%22%20r%3D%224.8%22%20fill%3D%22%239ccbb2%22%2F%3E%3Ccircle%20cx%3D%2253%22%20cy%3D%2218%22%20r%3D%224.7%22%20fill%3D%22%2390c0a8%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2244%22%20r%3D%224.4%22%20fill%3D%22%23c1e0cb%22%2F%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2255%22%20r%3D%224.6%22%20fill%3D%22%2385b59f%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2255%22%20r%3D%224.3%22%20fill%3D%22%23c6e5d0%22%2F%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2241%22%20r%3D%225.4%22%20fill%3D%22%23b6dcc5%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2219.5%22%20r%3D%224.8%22%20fill%3D%22%23b9dec8%22%2F%3E%3C%2Fsvg%3E" alt=""><span>栖思</span></button></div><div class="document-head"><button id="document-title" class="document-title" data-action="rename-map" title="重命名导图">栖思</button><span id="save-status" hidden aria-live="polite">正在打开</span></div><div class="qisi-top-tools" role="toolbar" aria-label="编辑历史"><button id="undo-btn" class="icon-button" data-action="undo" title="撤销 · Ctrl Z" aria-label="撤销"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button><button id="redo-btn" class="icon-button" data-action="redo" title="重做 · Ctrl Shift Z" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button><button id="format-painter-btn" class="icon-button qisi-format-painter-btn" type="button" title="格式刷：单击刷一次，双击连续刷 · Ctrl Shift C" aria-label="格式刷" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-brush"/></svg></button></div><div class="qisi-top-actions"><button id="app-menu-button" class="icon-button app-menu-button" data-action="app-menu" title="全部操作 · Ctrl K" aria-label="全部操作" aria-haspopup="menu"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button></div></header>
+<header class="topbar qisi-topbar"><div class="qisi-brand-lockup"><button class="brand brand-toggle" data-action="toggle-sidebar" aria-label="栖思：展开或收起导航" title="导航 · A"><img class="qisi-brand-mark" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22mint%22%20x1%3D%2218%22%20y1%3D%2219%22%20x2%3D%2245%22%20y2%3D%2247%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20stop-color%3D%22%23afd7c1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2378ad96%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke%3D%22%23536d61%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22m31%2013%201%208M47%2022l-6%204M48%2040l-6-3M39%2048l-3-6M24%2048l3-6M14%2038l8-3M16%2023l7%204%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%229.2%22%20fill%3D%22url(%23mint)%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%227.5%22%20r%3D%224.8%22%20fill%3D%22%239ccbb2%22%2F%3E%3Ccircle%20cx%3D%2253%22%20cy%3D%2218%22%20r%3D%224.7%22%20fill%3D%22%2390c0a8%22%2F%3E%3Ccircle%20cx%3D%2254.5%22%20cy%3D%2244%22%20r%3D%224.4%22%20fill%3D%22%23c1e0cb%22%2F%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2255%22%20r%3D%224.6%22%20fill%3D%22%2385b59f%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2255%22%20r%3D%224.3%22%20fill%3D%22%23c6e5d0%22%2F%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2241%22%20r%3D%225.4%22%20fill%3D%22%23b6dcc5%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2219.5%22%20r%3D%224.8%22%20fill%3D%22%23b9dec8%22%2F%3E%3C%2Fsvg%3E" alt=""><span>栖思</span></button></div><div class="document-head"><button id="document-title" class="document-title" data-action="rename-map" title="重命名导图">栖思</button><span id="save-status" hidden aria-live="polite">正在打开</span></div><div class="qisi-top-tools" role="toolbar" aria-label="编辑历史"><button id="undo-btn" class="icon-button" data-action="undo" title="撤销 · Ctrl Z" aria-label="撤销"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button><button id="redo-btn" class="icon-button" data-action="redo" title="重做 · Ctrl Shift Z" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button></div><div class="qisi-top-actions"><button id="app-menu-button" class="icon-button app-menu-button" data-action="app-menu" title="全部操作 · Ctrl K" aria-label="全部操作" aria-haspopup="menu"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button></div></header>
 <div id="conflict-banner" class="conflict-banner" hidden role="alert"><span id="conflict-text">其他窗口已更新这份资料库。当前窗口已暂停自动保存。</span><button data-action="load-remote">加载另一窗口版本</button><button data-action="export-json">备份当前窗口</button><button data-action="keep-copy">另存当前导图副本</button></div>
 <main class="workspace" id="workspace">
 <aside class="qisi-rail" aria-label="工作台导航"><header class="qisi-drawer-head"><span>导图</span><button class="icon-button " data-action="new-map" title="新建导图" aria-label="新建导图"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button><button class="icon-button " data-action="import" title="导入" aria-label="导入"><svg class="icon" aria-hidden="true"><use href="#i-import"/></svg></button><button class="icon-button " data-action="toggle-sidebar" title="收起导航" aria-label="收起导航"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header><nav class="qisi-main-nav" aria-label="资料与导图"><button class="qisi-nav-item" data-v2-nav="library" title="我的导图" aria-label="我的导图"><span>我的导图</span></button><button class="qisi-nav-item" data-v2-nav="recent" title="最近编辑" aria-label="最近编辑"><span>最近编辑</span></button><button class="qisi-nav-item" data-v2-nav="outline" title="当前大纲" aria-label="当前大纲"><span>当前大纲</span></button></nav> <aside class="sidebar" id="sidebar" hidden>
@@ -3862,7 +3834,7 @@ window.addEventListener('load',()=>{
 },{once:true});
 })();
 </script>
-<script id="qisi-format-painter">/* Interactive Format Painter (格式刷): single-click brush, double-click continuous lock,
+<script id="qisi-format-painter">/* Interactive Format Painter (格式刷): one-shot and continuous modes,
    right-click menu, Ctrl+K palette, and Ctrl+Shift+C / V shortcuts. Zero src/ edits required. */
 (function (global) {
   'use strict';
@@ -3873,7 +3845,6 @@ window.addEventListener('load',()=>{
   var api = null;
   var mode = null; // null | 'once' | 'locked'
   var clipboard = null; // { kind: 'node'|'relation', style: {...} }
-  var activatedAt = 0;
   var pointerState = null;
   var blankDown = null;
   var hoverNodeId = null;
@@ -4015,14 +3986,8 @@ window.addEventListener('load',()=>{
   }
 
   function syncUi() {
-    var btn = $('format-painter-btn');
     var canvas = $('canvas');
     var hint = ensureHintElement();
-    if (btn) {
-      btn.setAttribute('aria-pressed', mode ? 'true' : 'false');
-      if (mode) btn.setAttribute('data-painter-mode', mode);
-      else btn.removeAttribute('data-painter-mode');
-    }
     if (canvas) {
       canvas.classList.toggle('qisi-format-painting', !!mode);
     }
@@ -4033,10 +3998,10 @@ window.addEventListener('load',()=>{
       } else {
         hint.hidden = false;
         hint.textContent = mode === 'locked'
-          ? '连续格式刷已锁定：依次点击多个目标涂刷 · Esc 或再点按钮退出'
+          ? '连续格式刷已锁定：依次点击多个目标涂刷 · Esc 退出'
           : (clipboard && clipboard.kind === 'relation'
             ? '格式刷：点击目标关系线涂刷样式 · Esc 退出'
-            : '格式刷：点击目标节点涂刷样式（双击按钮连续刷 · Esc 退出）');
+            : '格式刷：点击目标节点涂刷样式（Esc 退出）');
       }
     }
     if (!mode) clearHover();
@@ -4061,7 +4026,6 @@ window.addEventListener('load',()=>{
     }
     clipboard = sample;
     mode = requestedMode === 'locked' ? 'locked' : 'once';
-    activatedAt = Date.now();
     syncUi();
     return true;
   }
@@ -4208,36 +4172,7 @@ window.addEventListener('load',()=>{
     });
   }
 
-  function bindToolbarAndMenu() {
-    var btn = $('format-painter-btn');
-    if (btn) {
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!mode) {
-          activate(e.detail >= 2 ? 'locked' : 'once');
-          return;
-        }
-        if (mode === 'once' && (e.detail >= 2 || (Date.now() - activatedAt < 380))) {
-          mode = 'locked';
-          syncUi();
-          return;
-        }
-        cancel(true);
-      });
-
-      btn.addEventListener('dblclick', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!mode) {
-          activate('locked');
-        } else if (mode === 'once') {
-          mode = 'locked';
-          syncUi();
-        }
-      });
-    }
-
+  function bindPainterMenu() {
     var menu = $('popup-menu');
     if (menu) {
       new MutationObserver(function () {
@@ -4271,10 +4206,11 @@ window.addEventListener('load',()=>{
           return b;
         }
 
-        var brushItem = makeItem('格式刷', '单击 / 双击连刷', false, function () { activate('once'); });
+        var brushItem = makeItem('格式刷', '', false, function () { activate('once'); });
         var copyItem = makeItem('复制节点样式', 'Ctrl Shift C', false, copyStyleCommand);
         var pasteItem = makeItem('粘贴节点样式', 'Ctrl Shift V', !clipboard || clipboard.kind !== 'node', pasteStyleCommand);
-        appearanceItem.after(brushItem, copyItem, pasteItem);
+        var repeat = makeItem('连续格式刷', 'Esc 退出', false, function () { activate('locked'); });
+        appearanceItem.after(brushItem, repeat, copyItem, pasteItem);
 
         var rect = menu.getBoundingClientRect();
         if (rect.bottom > global.innerHeight - 8) {
@@ -4290,7 +4226,7 @@ window.addEventListener('load',()=>{
     if (!input || !list) return;
 
     var PALETTE_ITEMS = [
-      ['格式刷（点选涂刷节点样式）', '单击一次 / 双击连刷', function () { activate('once'); }],
+      ['格式刷（点选涂刷节点样式）', '单次', function () { activate('once'); }],
       ['连续格式刷（锁定连刷多节点）', 'Esc 退出', function () { activate('locked'); }],
       ['复制节点样式', 'Ctrl Shift C / Ctrl Alt C', copyStyleCommand],
       ['粘贴节点样式', 'Ctrl Shift V / Ctrl Alt V', pasteStyleCommand]
@@ -4381,7 +4317,7 @@ window.addEventListener('load',()=>{
   hookFeatures();
   global.addEventListener('load', function () {
     bindCanvasListeners();
-    bindToolbarAndMenu();
+    bindPainterMenu();
     syncUi();
   }, { once: true });
 
@@ -6978,7 +6914,7 @@ function nodeMenuMore(anchor,x,y){const m=map(),root=C.isRoot(m,state.sel),n=m.n
 function nodeMenu(anchor,x,y){const n=map().nodes[state.sel];if(!n)return;const items=[{label:'新建子节点',key:'Tab',run:()=>addChild()},{label:'新建同级',key:'Enter',run:()=>addChild(true)},{label:'编辑标题',key:'F2',run:()=>startEdit()},{label:'备注',key:'N',run:()=>showDetail(state.sel)},{label:'建立关系线',key:'Ctrl L',run:linkNode},{label:'图片与表格…',run:()=>action('node-content')},{label:'外观与文字',key:'B / F4',run:()=>action('node-appearance')},null,{label:'分离为独立主题',key:'Ctrl Alt Enter',disabled:C.isRoot(map(),state.sel),run:detachSelection},{label:'组织、标记与复制…',run:()=>nodeMenuMore($('app-menu-button'))},{label:'聚焦这条分支',run:()=>{state.focus=state.sel===map().rootId?null:state.sel;renderAll();fit();}},{label:'删除分支',key:'Delete',danger:true,disabled:C.isRoot(map(),state.sel)&&C.rootIds(map()).length===1,run:deleteNode}];if(anchor||!Number.isFinite(x)||!Number.isFinite(y))anchoredMenu(items,anchor);else openMenu(items,x,y);}
 function screenMenu(x,y,rel,node){if(rel){relationUI.select(rel);relationUI.menu(x,y);}else if(node){softSelect(node);nodeMenu(null,x,y);}else canvasMenu(x,y);}
 function canvasMenu(x,y){openMenu([{label:'新建独立主题',key:'双击 / Ctrl Enter',run:()=>{const r=canvas.getBoundingClientRect(),v=map().view;newIndependent({x:(x-r.x-v.x)/v.k,y:(y-r.y-v.y)/v.k});}},{label:'右侧快速编辑',key:'F4',run:()=>inspectorUI.toggle()},{label:'撤销',key:'Ctrl Z',disabled:!history().undo.length,run:()=>undo()},{label:'重做',key:'Ctrl Shift Z',disabled:!history().redo.length,run:()=>undo(true)},null,{label:'适合窗口',key:'1',run:fit},{label:'居中选中节点',key:'2',run:centerSelection},{label:'当前节点操作…',key:'Shift F10',run:()=>nodeMenu($('app-menu-button'))},{label:'展开层级…',run:()=>levelMenu($('app-menu-button'))},{label:'视图与布局…',run:()=>viewMenu($('app-menu-button'))},{label:'画布外观',key:'B / F4',run:()=>action('appearance')},null,{label:'全部操作…',key:'Ctrl K',run:()=>action('command-palette')}],x,y);}
-function appMenu(anchor){anchoredMenu([{label:'当前节点操作…',key:'Shift F10',run:()=>nodeMenu($('app-menu-button'))},{label:'查找与命令',key:'Ctrl K',run:()=>action('command-palette')},null,{label:'新建导图',run:newMap},{label:'模板库',run:()=>action('templates')},{label:'导入',run:()=>action('import')},{label:'保存文件',key:'Ctrl S',run:()=>saveDocument()},{label:'导出与备份…',run:()=>exportMenu($('app-menu-button'))},null,{label:'外观设置',key:'B / F4',run:()=>action('appearance')},{label:'展开层级…',run:()=>levelMenu($('app-menu-button'))},{label:'视图与布局…',run:()=>viewMenu($('app-menu-button'))},{label:'显示 / 收起侧栏',key:'A',run:()=>action('toggle-sidebar')},null,{label:'参考资料',run:references},{label:'版本与恢复',run:historyDialog},{label:'快捷键与帮助',key:'?',run:help}],anchor);}
+function appMenu(anchor){anchoredMenu([{label:'格式刷',run:()=>window.QisiFormatPainter.activate('once')},{label:'连续格式刷',run:()=>window.QisiFormatPainter.activate('locked')},null,{label:'当前节点操作…',key:'Shift F10',run:()=>nodeMenu($('app-menu-button'))},{label:'查找与命令',key:'Ctrl K',run:()=>action('command-palette')},null,{label:'新建导图',run:newMap},{label:'模板库',run:()=>action('templates')},{label:'导入',run:()=>action('import')},{label:'保存文件',key:'Ctrl S',run:()=>saveDocument()},{label:'导出与备份…',run:()=>exportMenu($('app-menu-button'))},null,{label:'外观设置',key:'B / F4',run:()=>action('appearance')},{label:'展开层级…',run:()=>levelMenu($('app-menu-button'))},{label:'视图与布局…',run:()=>viewMenu($('app-menu-button'))},{label:'显示 / 收起侧栏',key:'A',run:()=>action('toggle-sidebar')},null,{label:'参考资料',run:references},{label:'版本与恢复',run:historyDialog},{label:'快捷键与帮助',key:'?',run:help}],anchor);}
 function paste(){if(!state.clipboard)return;commit(m=>{state.sel=C.pasteSubtree(m,state.clipboard,state.sel);},'粘贴分支');}
 function exportMenu(anchor){anchoredMenu([{heading:'完整数据'},{label:'另存为本地文件…',run:()=>saveDocument(true)},{label:'解除文件绑定',disabled:!state.fileHandle,run:()=>action('detach-file')},{label:'下载资料库备份',key:'JSON',run:exportJSON},{label:'下载便携工作台',key:'HTML',run:exportPortable},null,{heading:'当前导图'},{label:'导出大纲与备注',key:'Markdown',run:()=>{finishEdit();download(C.exportMarkdown(map()),filename()+'.md','text/markdown;charset=utf-8');}},{label:'导出交换格式',key:'OPML',run:()=>{finishEdit();download(C.exportOPML(map()),filename()+'.opml','text/xml;charset=utf-8');}},{label:'导出图片 / 矢量图',key:'PNG / SVG',run:imageExportDialog}],anchor);}
 function levelMenu(anchor){anchoredMenu([{label:'只看一级分支',key:'1 层',run:()=>setDepth(1)},{label:'显示到项目层',key:'2 层',run:()=>setDepth(2)},{label:'显示到要点层',key:'3 层',run:()=>setDepth(3)},{label:'全部展开',run:()=>setDepth(Infinity)},null,{label:'聚焦选中分支',run:()=>{state.focus=state.sel===map().rootId?null:state.sel;renderAll();fit();}},{label:'返回整张导图',disabled:!state.focus,run:()=>{state.focus=null;renderAll();fit();}}],anchor);}

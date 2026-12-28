@@ -42,7 +42,8 @@ try {
   await choose('mark','todo');
   await node(first).locator('[data-task-toggle]').click();
   assert.equal((await active()).nodes[first].mark,'done');
-  await p.locator('#format-painter-btn').click();
+  await p.locator('#app-menu-button').click();
+  await p.locator('#popup-menu .menu-item').filter({hasText:/^格式刷$/}).click();
   await node(second).click();
   assert.equal((await active()).nodes[second].shape,'hexagon');
   console.log('PASS task badge and format painter on new shape');

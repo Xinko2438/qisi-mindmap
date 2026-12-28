@@ -222,18 +222,35 @@ function capture() {
   }
 }
 
+let slowTimer,slowWrite=false;
 function paint() {
   if (!pillEl) return;
+  // A remote read never implies a local write. Do not flash a second
+  // message for fast saves. Keep draft/error signals and expose busy state.
+  const writing=!!(inFlight || latestPending);
+  const waiting=writing && !flushError && !diskOutdated && !unavailable && !disconnected;
+  const busyValue=String(waiting);
+  if(pillEl.getAttribute('aria-busy')!==busyValue)pillEl.setAttribute('aria-busy',busyValue);
+  if(!waiting){
+    clearTimeout(slowTimer);slowTimer=null;slowWrite=false;
+  }else if(!slowTimer && !slowWrite){
+    slowTimer=setTimeout(()=>{slowTimer=null;slowWrite=true;paint();},700);
+  }
   const notice = (text,kind,hint) => {
-    pillEl.className = 'qisi-disk-pill' + (kind ? ' is-'+kind : '');
+    const cls='qisi-disk-pill' + (kind ? ' is-'+kind : '');
+    if(pillEl.className!==cls)pillEl.className=cls;
     if (pillEl.textContent !== text) pillEl.textContent = text;
-    pillEl.title = hint;
+    if(pillEl.title!==hint)pillEl.title=hint;
   };
   if (unavailable) return notice('草稿保护失败 · 请勿关闭','error','存储不可用或容量不足，请先下载备份');
   if (diskOutdated) return notice(dirty() ? '硬盘有新版 · 本地有未存改动' : '硬盘有新版 · Ctrl+R 刷新','conflict','已暂停写入。点击加载磁盘版，未保存的编辑可从草稿恢复为副本');
   if (disconnected && !flushError) return notice(dirty()?'已断开 · 本机草稿':'连接中断 · 正在重连','error','请确认栖思正在运行，重新连接后自动核对');
-  if (flushError && !reconciling) return notice('落盘待重试 · 点击重试','error','尚未确认写入硬盘，点击重试');
-  if (inFlight || latestPending || reconciling) return notice('正在落盘…','saving','等待硬盘确认');
+  if (flushError) return notice('落盘待重试 · 点击重试','error','尚未确认写入硬盘，点击重试');
+  if (waiting && slowWrite) return notice('正在落盘…','saving','等待硬盘确认');
+  if (waiting && pillEl.textContent && !pillEl.classList.contains('is-error')) {
+    pillEl.title='正在保存，等待硬盘确认';
+    return;
+  }
   if (dirty()) return notice(durable && journal ? '本机草稿 · 未落盘' : '尚未保存','saving','完成编辑后自动保存');
   notice('硬盘直存 · '+JSON.parse(confirmed).maps.length+' 份导图','',host.openFolder ? '点击打开本地导图文件夹' : '点击查看本地保存说明');
 }
@@ -883,6 +900,76 @@ window.__qisiConnect = () => {
 };
 window.__qisiTableDrafts = value => { tables = value; delete window.__qisiTableDrafts; };
 
+// The installed update host owns the action, version checks and trial flow.
+// Keep its original button and handlers, but mount it in the settings panel.
+function settingsMenu(pill,update) {
+  const panel=document.createElement('div');
+  panel.id='qisi-settings-panel';
+  panel.setAttribute('popover','auto');
+  panel.setAttribute('aria-label','栖思设置');
+  panel.setAttribute('role','group');
+  const heading=document.createElement('div');
+  heading.textContent='栖思设置';
+  const version=document.createElement('small');
+  version.textContent='v'+updater.version;
+  heading.append(version);
+  panel.append(heading);
+  const native=!!window.__QISI_DESKTOP_HOST__;
+  if(native){
+    const client=document.createElement('button');
+    client.type='button';
+    client.textContent='启动与托盘设置';
+    client.onclick=()=>{
+      panel.hidePopover();
+      window.chrome.webview.postMessage({type:'qisi-win-cmd',cmd:'settings'});
+    };
+    panel.append(client);
+  }
+  panel.append(update);
+  document.body.append(panel);
+  update.addEventListener('click',()=>panel.hidePopover(),true);
+  const attach=button=>{
+    button.id='qisi-settings';
+    button.setAttribute('aria-controls',panel.id);
+    button.setAttribute('aria-expanded','false');
+    const badge=()=>{
+      const available=update.classList.contains('available');
+      button.classList.toggle('has-update',available);
+      button.title=available?'设置 · '+update.textContent:'设置';
+      button.setAttribute('aria-label',button.title);
+    };
+    new MutationObserver(badge).observe(update,{attributes:true,attributeFilter:['class'],childList:true});
+    badge();
+    const position=()=>{
+      const rect=button.getBoundingClientRect();
+      panel.style.top=(rect.bottom+5)+'px';
+      panel.style.right=Math.max(8,Math.min(innerWidth-235,innerWidth-rect.right))+'px';
+    };
+    button.addEventListener('mousedown',e=>e.preventDefault());
+    button.addEventListener('click',e=>{
+      e.stopImmediatePropagation();
+      position();
+      panel.togglePopover();
+      if(!e.detail && panel.matches(':popover-open'))panel.querySelector('button').focus();
+    },true);
+    panel.addEventListener('toggle',()=>button.setAttribute('aria-expanded',String(panel.matches(':popover-open'))));
+    panel.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidePopover();button.focus();}});
+    window.addEventListener('resize',position);
+  };
+  if(native){
+    const find=()=>document.querySelector('#qisi-win-controls [aria-label="设置"]');
+    if(find())return attach(find());
+    const observer=new MutationObserver(()=>{const b=find();if(b){observer.disconnect();attach(b);}});
+    observer.observe(document.querySelector('.topbar'),{childList:true,subtree:true});
+  }else{
+    const button=document.createElement('button');
+    button.className='icon-button';
+    button.type='button';
+    button.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" fill="none"><path d="M3 5h3m5 0h10M3 12h10m5 0h3M3 19h5m5 0h8"/><circle cx="8.5" cy="5" r="2.4"/><circle cx="15.5" cy="12" r="2.4"/><circle cx="10.5" cy="19" r="2.4"/></svg>';
+    pill.before(button);attach(button);
+  }
+}
+
 function installDiskControls(btn) {
   pillEl = btn;
   draftsButton = document.createElement('button');
@@ -929,6 +1016,16 @@ window.addEventListener('load', () => {
   style.textContent = `
     .qisi-disk-pill {border:1px solid #dde5e0;border-radius:15px;background:white;color:#31544b;
       font:12px/26px system-ui;padding:0 10px;white-space:nowrap;cursor:pointer}
+    #qisi-disk-pill:not(.is-error):not(.is-conflict){min-width:130px;text-align:center;justify-content:center}
+    #qisi-settings{position:relative}
+    #qisi-settings.has-update::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:#22865e;top:19%;right:17%}
+    #qisi-settings-panel{position:fixed;inset:auto;margin:0;width:220px;max-width:calc(100vw - 16px);background:white;color:#263d34;border:1px solid #e0e7e4;border-radius:12px;box-shadow:0 8px 30px #1b38251c;padding:6px;font:14px system-ui}
+    #qisi-settings-panel>div{display:flex;justify-content:space-between;align-items:center;padding:9px 11px 12px;margin-bottom:4px;border-bottom:1px solid #edf0ee;font-weight:600}
+    #qisi-settings-panel small{color:#76817a;font-weight:400}
+    #qisi-settings-panel button,#qisi-settings-panel #qisi-update{display:block;width:100%;max-width:none;text-align:left;padding:9px 11px;font:14px system-ui;border:0;border-radius:7px;cursor:pointer;background:transparent;color:inherit;box-shadow:none}
+    #qisi-settings-panel button:hover,#qisi-settings-panel #qisi-update:hover{background:#eff6f2}
+    #qisi-settings-panel #qisi-update.available{color:#14704f;font-weight:600}
+    #qisi-settings-panel #qisi-update:disabled{opacity:.65}
     .qisi-disk-pill.is-error {color:#91382b;border-color:#c96559}
     .qisi-disk-pill.is-conflict {color:#92400e;border-color:#d97706;background:#fffbeb}
     @media(max-width:640px){.qisi-disk-pill{padding:0 5px;max-width:25vw;overflow:hidden;text-overflow:ellipsis}}
@@ -948,5 +1045,7 @@ window.addEventListener('load', () => {
         uncertain || reconciling || document.querySelector('dialog[open]')) return null;
     return sequence + ':' + generation + ':' + knownDiskVersion;
   });
+  const update=byId('qisi-update');
+  if(update)settingsMenu(pill,update);
 },{once:true});
 })();
