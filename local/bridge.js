@@ -27,7 +27,7 @@ let api, inline, tables, pillEl, draftsButton;
 let knownDiskVersion = initialPayload.diskVersion;
 let confirmed = initialPayload.libraryText, localConfirmed = confirmed;
 let latestPending = null, inFlight = null, uncertain = null;
-let diskOutdated = false, flushError = false, checking = false, reconciling = false;
+let disconnected = false, diskOutdated = false, flushError = false, checking = false, reconciling = false;
 let generation = 0, reloading = false, retryRequested = false;
 let journal = null, durable = true, unavailable = false, sequence = 0;
 let pendingWrite = Promise.resolve(), useDatabase = false;
@@ -231,6 +231,7 @@ function paint() {
   };
   if (unavailable) return notice('草稿保护失败 · 请勿关闭','error','存储不可用或容量不足，请先下载备份');
   if (diskOutdated) return notice(dirty() ? '硬盘有新版 · 本地有未存改动' : '硬盘有新版 · Ctrl+R 刷新','conflict','已暂停写入。点击加载磁盘版，未保存的编辑可从草稿恢复为副本');
+  if (disconnected && !flushError) return notice(dirty()?'已断开 · 本机草稿':'连接中断 · 正在重连','error','请确认栖思正在运行，重新连接后自动核对');
   if (flushError && !reconciling) return notice('落盘待重试 · 点击重试','error','尚未确认写入硬盘，点击重试');
   if (inFlight || latestPending || reconciling) return notice('正在落盘…','saving','等待硬盘确认');
   if (dirty()) return notice(durable && journal ? '本机草稿 · 未落盘' : '尚未保存','saving','完成编辑后自动保存');
@@ -424,6 +425,8 @@ function wake(version=true) {
 function subscribe() {
   if (!window.EventSource) return;
   const stream=new EventSource('/api/qisi/events');
+  stream.onerror=()=>{ disconnected=true;paint(); };
+  stream.onopen=()=>{ if(disconnected)checkDiskVersion(); };
   stream.onmessage=e=>{if(e.data && e.data!==knownDiskVersion) wake(e.data);};
   window.addEventListener('pagehide',()=>stream.close(),{once:true});
 
@@ -565,12 +568,20 @@ async function checkDiskVersion() {
   const started = generation;
   try {
     const res = await fetch('/api/qisi/version',{cache:'no-store',signal:AbortSignal.timeout(12000)});
-    if (!res.ok) return;
+    if (!res.ok) throw Error('not ready');
     const data = await res.json();
-    if (started !== generation || inFlight || !data.diskVersion || data.diskVersion === knownDiskVersion) return;
+    if (!data.diskVersion) throw Error('no version');
+    const recovered=disconnected;
+    disconnected=false;
+    if (recovered)paint();
+    if (started !== generation || inFlight) return;
+    if (data.diskVersion === knownDiskVersion) {
+      if (recovered && flushError && latestPending && !diskOutdated) retry();
+      return;
+    }
     if (!uncertain && (editing() || api?.state.dirty || latestPending)) return;
     await readBack();
-  } catch { /* an unavailable poll is not a conflict */ }
+  } catch { disconnected=true;paint(); }
   finally { checking = false; }
 }
 
@@ -883,6 +894,7 @@ function installDiskControls(btn) {
   btn.before(draftsButton);
   btn.onclick = () => {
     if (diskOutdated) requestManualRefresh();
+    else if (disconnected) checkDiskVersion();
     else if (flushError) retry();
     else if (host.openFolder) host.openFolder();
     else api.toast('导图默认保存在用户主目录的 Qisi/maps 中。迁移前请先确认所有编辑已落盘。');
@@ -927,7 +939,7 @@ window.addEventListener('load', () => {
   if (!window.__QISI_DESKTOP_HOST__) {
     const link=document.createElement('link');
     link.rel='manifest';link.href='/qisi/manifest.webmanifest';document.head.append(link);
-    navigator.serviceWorker?.register('/qisi/sw.js',{scope:'/qisi'}).catch(()=>{});
+    navigator.serviceWorker?.register('/qisi/sw.js',{scope:location.pathname==='/'?'/':'/qisi'}).catch(()=>{});
   }
   updater?.mount(pill, () => {
     capture();

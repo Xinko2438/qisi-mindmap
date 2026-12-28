@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 namespace QisiDesktop
 {
     internal static class Program
@@ -20,23 +20,8 @@ namespace QisiDesktop
         // Keep the registered shell identity so existing taskbar pins survive upgrades.
         private const string AppUserModelId = "AINative.Qisi.Desktop";
         private const string MutexName = "Local\\AINative.Qisi.Desktop.SingleInstance";
-        private const int SW_SHOW = 5;
-        private const int SW_RESTORE = 9;
-
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsIconic(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetForegroundWindow(IntPtr hWnd);
 
         internal static string GetAppDataDir()
         {
@@ -52,56 +37,23 @@ namespace QisiDesktop
             try { SetCurrentProcessExplicitAppUserModelID(AppUserModelId); }
             catch { }
 
-            string test = Environment.GetEnvironmentVariable("QISI_VERIFY_HOME");
-            if(!String.IsNullOrEmpty(test)) {
-                Directory.CreateDirectory(test);
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new QisiForm(Path.Combine(test,"hwnd.txt"), Path.Combine(test,"WebView2")));
-                return;
+            bool quiet=Array.IndexOf(args,"--background")>=0;
+            string name=MutexName;
+            if(Preferences.Testing){
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                    name+="."+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(GetAppDataDir())));
             }
-
-            bool createdNew;
-            using (var mutex = new Mutex(true, MutexName, out createdNew))
-            {
-                if (!createdNew)
-                {
-                    ActivateExistingInstance();
-                    return;
-                }
-
+            bool created;
+            // The owner may have no window at all. Request activation on its UI
+            // thread instead of retaining native window handles across closes.
+            using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,name+".Open"))
+            using(var mutex=new Mutex(true,name,out created)){
+                if(!created){if(!quiet)wake.Set();return;}
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                try {CoreWebView2Environment.GetAvailableBrowserVersionString();}
-                catch {
-                    if (MessageBox.Show("此电脑缺少 WebView2 桌面运行组件。现在用浏览器打开栖思吗？", "栖思",MessageBoxButtons.YesNo)==DialogResult.Yes) {
-                        var start=new ProcessStartInfo(Path.Combine(Application.StartupPath,"runtime","node.exe"),"local/start.mjs --browser") {
-                            WorkingDirectory=Application.StartupPath, UseShellExecute=false, CreateNoWindow=true
-                        };
-                        Process.Start(start);
-                    }
-                    return;
-                }
-                Application.Run(new QisiForm(null, null));
+                using(var client=new DesktopContext(wake,quiet))Application.Run(client);
                 GC.KeepAlive(mutex);
             }
-        }
-
-        private static void ActivateExistingInstance()
-        {
-            try
-            {
-                string hwndFile = Path.Combine(GetAppDataDir(), "hwnd.txt");
-                if (!File.Exists(hwndFile)) return;
-                string raw = File.ReadAllText(hwndFile, Encoding.UTF8).Trim();
-                long val;
-                if (!long.TryParse(raw, out val)) return;
-                IntPtr hWnd = new IntPtr(val);
-                if (!IsWindow(hWnd)) return;
-                ShowWindow(hWnd, IsIconic(hWnd) ? SW_RESTORE : SW_SHOW);
-                SetForegroundWindow(hWnd);
-            }
-            catch { }
         }
     }
 
@@ -189,33 +141,20 @@ namespace QisiDesktop
         private readonly WebView2 webView;
         private readonly JavaScriptSerializer json = new JavaScriptSerializer {MaxJsonLength=Int32.MaxValue};
         private readonly string statePath;
-        private readonly string hwndPath;
+        private readonly DesktopContext client;
         private readonly string isolatedWebViewDir;
         private Rectangle restoredBounds;
         private bool bootInProgress;
         private bool closing;
 
-        public QisiForm(string isolatedHwndPath, string customWebViewDir)
+        internal QisiForm(DesktopContext context)
         {
-            isolatedWebViewDir = customWebViewDir;
-            bool isIsolated = !string.IsNullOrEmpty(isolatedHwndPath);
-            if (isIsolated)
-            {
-                string parent = Path.GetDirectoryName(isolatedHwndPath);
-                if (!string.IsNullOrEmpty(parent))
-                {
-                    Directory.CreateDirectory(parent);
-                }
-                Opacity=0; ShowInTaskbar=false; statePath = Path.Combine(parent,"window-state.json");
-                hwndPath = isolatedHwndPath;
-            }
-            else
-            {
-                string appData = Program.GetAppDataDir();
-                Directory.CreateDirectory(appData);
-                statePath = Path.Combine(appData, "window-state.json");
-                hwndPath = Path.Combine(appData, "hwnd.txt");
-            }
+            client=context;
+            bool isIsolated=Preferences.Testing;
+            string appData=Program.GetAppDataDir();
+            isolatedWebViewDir=isIsolated ? Path.Combine(appData,"WebView2") : null;
+            if(isIsolated){Opacity=0;ShowInTaskbar=false;}
+            statePath=Path.Combine(appData,"window-state.json");
 
             Text = "栖思";
             BackColor = Color.FromArgb(0xE2, 0xE5, 0xE2);
@@ -314,8 +253,6 @@ namespace QisiDesktop
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try { File.WriteAllText(hwndPath, Handle.ToInt64().ToString(), Encoding.UTF8); }
-            catch { }
             try
             {
                 int round = DWMWCP_ROUND;
@@ -417,10 +354,10 @@ namespace QisiDesktop
 
                 webView.CoreWebView2.NavigationStarting+=(o,n)=>{
                     if (n.Uri!="about:blank" && n.Uri!=transferUri && (origin==null ||
-                       !(n.Uri==origin+"/qisi"||n.Uri.StartsWith(origin+"/qisi?")))) n.Cancel=true;
+                       !IsEditor(n.Uri))) n.Cancel=true;
                 };
                 webView.CoreWebView2.NavigationCompleted+=(o,n)=>{
-                    if(n.IsSuccess && origin!=null && webView.CoreWebView2.Source.StartsWith(origin+"/qisi"))editorOpen=true;
+                    if(n.IsSuccess && origin!=null && IsEditor(webView.CoreWebView2.Source))editorOpen=true;
                 };
                 await BootIntoQisiAsync();
             }
@@ -436,6 +373,10 @@ namespace QisiDesktop
             }
         }
 
+        private bool IsEditor(string address)
+        {
+            return origin!=null && (address==origin+"/" || address.StartsWith(origin+"/?",StringComparison.Ordinal));
+        }
         private string origin, maps, transferUri;
         private bool waitingForClose, editorOpen;
         private async Task BootIntoQisiAsync()
@@ -445,26 +386,14 @@ namespace QisiDesktop
             try
             {
                 ShowWaitingPage(false);
-                string home = Application.StartupPath;
-                var info = new ProcessStartInfo(Path.Combine(home,"runtime","node.exe"), "local/start.mjs --desktop") {
-                    WorkingDirectory=home, UseShellExecute=false, CreateNoWindow=true,
-                    RedirectStandardOutput=true, StandardOutputEncoding=Encoding.UTF8
-                };
-                info.EnvironmentVariables.Remove("NODE_OPTIONS");
-                info.EnvironmentVariables.Remove("NODE_PATH");
-                Dictionary<string,object> ready;
-                using (var child=Process.Start(info)) {
-                    var line=child.StandardOutput.ReadLineAsync();
-                    if (await Task.WhenAny(line,Task.Delay(25000))!=line || String.IsNullOrEmpty(line.Result)) throw new IOException();
-                    ready=json.Deserialize<Dictionary<string,object>>(line.Result);
-                }
-                if (closing) return;
-                origin="http://127.0.0.1:"+Convert.ToInt32(ready["port"]);
-                maps=Convert.ToString(ready["maps"]);
+                var ready=await client.Ready();
+                if(closing || IsDisposed)return;
+                origin="http://127.0.0.1:"+ready.port;
+                maps=ready.maps;
                 var core=webView.CoreWebView2;
-                await ImportProfile(core,Convert.ToString(ready["libraryId"]));
+                await ImportProfile(core,ready.libraryId);
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(BuildInjectedChromeScript(origin));
-                core.Navigate(origin+"/qisi");
+                core.Navigate(ready.Url);
             }
             catch(Exception) { if(!closing)ShowWaitingPage(true); }
             finally { bootInProgress=false; }
@@ -629,7 +558,7 @@ namespace QisiDesktop
         {
             try
             {
-                if(e.Source!="about:blank" && (origin==null || !e.Source.StartsWith(origin+"/qisi")))return;
+                if(e.Source!="about:blank" && !IsEditor(e.Source))return;
                 var msg = json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson);
                 if (msg == null || !msg.ContainsKey("type")) return;
                 string type = Convert.ToString(msg["type"]);
@@ -638,7 +567,7 @@ namespace QisiDesktop
                     Process.Start(new ProcessStartInfo(maps){UseShellExecute=true});return;
                 }
                 if (type=="qisi-browser" && editorOpen) {
-                    Process.Start(new ProcessStartInfo(origin+"/qisi"){UseShellExecute=true});return;
+                    client.OpenBrowser();return;
                 }
                 if (type == "qisi-win-drag")
                 {
@@ -661,6 +590,7 @@ namespace QisiDesktop
                 if (type == "qisi-win-cmd" && msg.ContainsKey("cmd"))
                 {
                     string cmd = Convert.ToString(msg["cmd"]);
+                    if (cmd=="settings" && editorOpen){client.Options();return;}
                     if (cmd == "minimize")
                     {
                         WindowState = FormWindowState.Minimized;
@@ -709,7 +639,7 @@ namespace QisiDesktop
                     "无法确认最新修改已保存。建议取消关闭，先下载备份。仍要关闭吗？","栖思",
                     MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes) {
                     closing=true;BeginInvoke((Action)Close);
-                }
+                } else {client.CancelQuit();}
                 return;
             }
             closing = true;
@@ -837,6 +767,7 @@ namespace QisiDesktop
                 "  b.addEventListener('click',function(ev){ev.stopPropagation();window.chrome.webview.postMessage({type:cmd==='browser'?'qisi-browser':'qisi-win-cmd',cmd:cmd});});" +
                 "  return b;" +
                 " }" +
+                " box.appendChild(mkBtn('settings','设置','','<svg viewBox=\"0 0 10 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.85\"><path d=\"M0 2h2m2 0h6M0 5h6m2 0h2M0 8h3m2 0h5\"/><circle cx=\"3\" cy=\"2\" r=\"1.1\"/><circle cx=\"7\" cy=\"5\" r=\"1.1\"/><circle cx=\"4\" cy=\"8\" r=\"1.1\"/></svg>'));" +
                 " box.appendChild(mkBtn('browser','在浏览器打开','','<svg viewBox=\"0 0 10 10\"><path d=\"M4 2H1v7h7V6 M5 1h4v4 M9 1L4 6\" fill=\"none\" stroke=\"currentColor\"/></svg>'));" +
                 " box.appendChild(mkBtn('minimize','最小化','',svgMin));" +
                 " maxBtn=mkBtn('toggle-maximize','最大化','',svgMax);" +

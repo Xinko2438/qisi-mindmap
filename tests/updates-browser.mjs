@@ -17,7 +17,7 @@ async function run(name,fn) {
   const status=p.locator('#qisi-update');
   const node=p.locator('.map-node[data-id="organize-1"]');
   const open=async()=>{
-    await p.goto(app.origin+'/qisi');
+    await p.goto(app.origin+'/');
     await node.waitFor();
     await status.waitFor();
   };
@@ -50,7 +50,7 @@ try {
     const raw=await fs.readFile(meta);
     await status.click();
     await p.locator('body[data-upgrade-proof="20"]:not([inert])').waitFor();
-    await p.waitForURL(app.origin+'/qisi');
+    await p.waitForURL(app.origin+'/');
     assert((await node.textContent()).includes('升级前最后一笔'));
     assert.equal(await p.evaluate(k=>localStorage.getItem(k+':test-preference'),key),'kept');
     assert.equal(await p.evaluate(()=>Zhijian.getState().storageKey),key);

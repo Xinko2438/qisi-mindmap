@@ -1,5 +1,5 @@
 // Both launchers use this entry point. The first process serves this local
-// installation; browser tabs and desktop windows keep it alive via SSE.
+// installation. The desktop owns a lease independently of the editor windows.
 import {spawn} from 'node:child_process';
 import {readFile,writeFile,mkdir,realpath,access} from 'node:fs/promises';
 import {randomBytes,createHmac} from 'node:crypto';
@@ -25,10 +25,37 @@ const browserOnly=process.argv.includes('--browser');
 const manual=!desktop && !process.argv.includes('--ensure');
 const idle=verify?3500:45000;
 let timer,app,active=0;
-function clients(n){
+let held=desktop;
+function clients(n,released=false){
   active=n;
   clearTimeout(timer);
-  if (!manual && !active) timer=setTimeout(()=>app?.close(),idle);
+  if (!manual && !held && !active) timer=setTimeout(()=>app?.close(),released?1500:idle);
+}
+
+// The Windows client keeps the pipe open while its tray icon exists. If a
+// browser started the server first, hold a connection to that same instance.
+// EOF also handles an unexpected desktop exit. Browser writes may finish.
+async function holdDesktop() {
+  const controller=new AbortController();
+  const release=()=>{
+    if (!held)return;
+    held=false;
+    if(app)clients(active,true);
+    controller.abort();
+  };
+  process.stdin.once('end',release);
+  process.stdin.once('error',release);
+  process.stdin.resume();
+  if (app) return;
+  const stream=await fetch(origin+'/api/qisi/events',{
+    headers:{'X-Qisi-Resident':'1'},signal:controller.signal,redirect:'error'
+  });
+  if(!stream.ok) throw Error('service unavailable');
+  (async()=>{
+    try{for await (const chunk of stream.body){ /* drain notifications */ }}
+    catch{}
+    if(held){process.stdin.destroy();process.exitCode=1;}
+  })();
 }
 async function run(){
   if (!Number.isInteger(port)||port<1024||port>65535||!path.isAbsolute(dataDir))throw Error('invalid settings');
@@ -58,15 +85,15 @@ async function run(){
       });
     });
     if(process.env.QISI_NO_OPEN!=='1'){
-      const child=spawn('rundll32.exe',['url.dll,FileProtocolHandler',origin+'/qisi'],{detached:true,stdio:'ignore',windowsHide:true});
-      child.on('error',()=>console.error('请在浏览器打开 '+origin+'/qisi'));child.unref();
+      const child=spawn('rundll32.exe',['url.dll,FileProtocolHandler',origin+'/'],{detached:true,stdio:'ignore',windowsHide:true});
+      child.on('error',()=>console.error('请在浏览器打开 '+origin+'/'));child.unref();
     }
     return;
   }
   await mkdir(profile,{recursive:true});
   const file=path.join(profile,'service-'+port+'.key');
   const secret=randomBytes(32);
-  const sign=(key,challenge)=>createHmac('sha256',key).update(JSON.stringify([challenge,root,path.resolve(dataDir)])).digest('hex');
+  const sign=(key,challenge)=>createHmac('sha256',key).update(JSON.stringify(['tray-v1',challenge,root,path.resolve(dataDir)])).digest('hex');
   let id;
   try {
     app=await start({port,dataDir,onClients:clients,proof:c=>sign(secret,c),
@@ -93,14 +120,15 @@ async function run(){
     }
     if(!id) throw e;
   }
+  if(desktop) await holdDesktop();
   if(desktop || !manual) {
     console.log(JSON.stringify({port,libraryId:id,maps}));
     return;
   }
-  console.log('栖思 '+origin+'/qisi');
+  console.log('栖思 '+origin+'/');
   if(!process.argv.includes('--no-open') && process.env.QISI_NO_OPEN!=='1'){
-    const [cmd,...args]=process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',origin+'/qisi']:
-      [process.platform==='darwin'?'open':'xdg-open',origin+'/qisi'];
+    const [cmd,...args]=process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',origin+'/']:
+      [process.platform==='darwin'?'open':'xdg-open',origin+'/'];
     const child=spawn(cmd,args,{detached:true,stdio:'ignore',windowsHide:true});
     child.on('error',()=>console.log('请在浏览器打开上方地址。'));child.unref();
   }
@@ -108,6 +136,7 @@ async function run(){
 }
 run().catch(async e=>{
   clearTimeout(timer);
+  if(desktop)process.stdin.destroy();
   if(app)await app.close();
   console.error(e.code==='EADDRINUSE'?'端口已占用，请检查是否有其他版本在运行。':'启动失败，请检查图库路径、保存状态和读写权限。');
   process.exitCode=1;

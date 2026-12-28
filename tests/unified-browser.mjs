@@ -17,7 +17,7 @@ try {
   const p=await ctx.newPage();
   p.setDefaultTimeout(15000);
   p.on('pageerror',e=>errors.push(e.message));
-  await p.goto(server.origin+'/qisi');
+  await p.goto(server.origin+'/');
   await p.waitForFunction(()=>window.QisiApp && window.QisiNoteCM && window.QisiTaskMark);
   const node=id=>p.locator('.map-node[data-id="'+id+'"]');
   const first='organize-1', second='organize-2';

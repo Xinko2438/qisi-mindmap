@@ -14,7 +14,7 @@ try{
   page.setDefaultTimeout(7500);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>{errors.push(d.type());d.dismiss()});
-  await page.goto(app.origin+'/qisi');await page.locator('#qisi-disk-pill').waitFor();
+  await page.goto(app.origin+'/');await page.locator('#qisi-disk-pill').waitFor();
   await page.evaluate(()=>window.token='unchanged');
   return page;
  }));

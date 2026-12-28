@@ -3,6 +3,7 @@ function qisiUpdate(config) {
   'use strict';
   document.currentScript.remove();
   const trial=config.trial;
+  const entry=location.pathname==='/'?'/':'/qisi';
   let mounted=false, settled=false, checking=false, installing=false, showWhenReady=false;
   let button, info, dialog, guard, timer;
   const reasons={
@@ -97,7 +98,7 @@ function qisiUpdate(config) {
         details('下载期间编辑内容有变化，已暂停切换。请在保存后重新点击更新。');
         return;
       }
-      location.replace('/qisi?trial='+encodeURIComponent(staged.trial));
+      location.replace(entry+'?trial='+encodeURIComponent(staged.trial));
     } catch (e) {
       info=null;
       details(message(e));
@@ -109,7 +110,7 @@ function qisiUpdate(config) {
     settled=true;
     clearTimeout(timer);
     try {sessionStorage.setItem('qisi:update-fallback',config.version);} catch {}
-    call('cancel',{'X-Qisi-Trial':trial},2500).catch(()=>{}).finally(()=>location.replace('/qisi'));
+    call('cancel',{'X-Qisi-Trial':trial},2500).catch(()=>{}).finally(()=>location.replace(entry));
   }
   if (trial) {
     timer=setTimeout(fallback,20000);
@@ -117,7 +118,7 @@ function qisiUpdate(config) {
     window.addEventListener('unhandledrejection',fallback);
     document.addEventListener('DOMContentLoaded',()=>{document.body.inert=true;},{once:true});
   } else if (new URLSearchParams(location.search).has('trial')) {
-    history.replaceState(null,'','/qisi');
+    history.replaceState(null,'',entry);
   }
 
   window.__qisiUpdate={version:config.version,async mount(pill,ready) {
@@ -153,7 +154,7 @@ function qisiUpdate(config) {
         if (ack.current!==config.version || settled) return fallback();
         settled=true;
         clearTimeout(timer);
-        history.replaceState(null,'','/qisi');
+        history.replaceState(null,'',entry);
         document.body.inert=false;
         button.textContent='已更新至 v'+config.version;
         setTimeout(paint,6000);

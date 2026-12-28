@@ -23,5 +23,5 @@ try {
     }
 } finally {$archive.Dispose()}
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 "/win32icon:$root\windows\qisi.ico" "/win32manifest:$root\windows\app.manifest" "/out:$dir\Qisi.exe" "/r:$dir\Microsoft.Web.WebView2.Core.dll" "/r:$dir\Microsoft.Web.WebView2.WinForms.dll" /r:System.Web.Extensions.dll "/resource:$root\windows\Transfer.js,Transfer.js" "$root\windows\Program.cs"
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 "/win32icon:$root\windows\qisi.ico" "/win32manifest:$root\windows\app.manifest" "/out:$dir\Qisi.exe" "/r:$dir\Microsoft.Web.WebView2.Core.dll" "/r:$dir\Microsoft.Web.WebView2.WinForms.dll" /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll "/resource:$root\windows\Transfer.js,Transfer.js" "$root\windows\Program.cs" "$root\windows\DesktopContext.cs"
 if($LASTEXITCODE){throw 'Desktop build failed'}

@@ -53,7 +53,7 @@ export async function start({port=defaultPort, dataDir=defaultData(), updates=po
     const origin = 'http://' + authority;
     const site = req.headers['sec-fetch-site'];
     if (req.headers.host !== authority || (req.headers.origin && req.headers.origin !== origin) ||
-        (site && !['none','same-origin'].includes(site) && req.url !== '/qisi')) {
+        (site && !['none','same-origin'].includes(site) && req.url !== '/qisi' && req.url !== '/')) {
       return send(403,{error:'local_only'});
     }
     if (!ready) return send(503,{error:'starting'});
@@ -71,7 +71,7 @@ export async function start({port=defaultPort, dataDir=defaultData(), updates=po
       }
       if (req.method === 'GET') {
         if(req.url==='/qisi/manifest.webmanifest')return send(200,{
-          name:'栖思',short_name:'栖思',id:'/qisi',start_url:'/qisi',scope:'/qisi',display:'standalone',
+          name:'栖思',short_name:'栖思',id:'/qisi',start_url:'/',scope:'/',display:'standalone',
           icons:[{src:'/qisi/icon.ico',sizes:'any',type:'image/x-icon'}]
         });
         if(req.url==='/qisi/icon.ico'){
@@ -79,18 +79,14 @@ export async function start({port=defaultPort, dataDir=defaultData(), updates=po
           res.writeHead(200,{'Content-Type':'image/x-icon'});return res.end(icon);
         }
         if(req.url==='/qisi/sw.js'){
-          res.writeHead(200,{'Content-Type':'text/javascript','Service-Worker-Allowed':'/qisi'});
+          res.writeHead(200,{'Content-Type':'text/javascript','Service-Worker-Allowed':'/'});
           return res.end("self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));");
-        }
-        if (req.url === '/') {
-          res.writeHead(302,{Location:'/qisi'});
-          return res.end();
         }
         if (req.url === '/api/qisi/events') {
           res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'});
           listeners.add(res);
           const ping=setInterval(()=>res.write(': keepalive\n\n'),20000);
-          res.once('close',()=>{listeners.delete(res);clearInterval(ping);onClients(listeners.size);});
+          res.once('close',()=>{listeners.delete(res);clearInterval(ping);onClients(listeners.size,req.headers['x-qisi-resident']==='1');});
           onClients(listeners.size);
           res.write('retry: 1000\n\n');
           try {
@@ -103,7 +99,7 @@ export async function start({port=defaultPort, dataDir=defaultData(), updates=po
           return send(200,{proof:proof(req.headers['x-qisi-challenge']),libraryId});
         if (req.url === '/api/qisi/health') return send(200,{service:'qisi-local',ready,libraryId,version:updater?.version||version});
         const pageURL=new URL(req.url,origin);
-        if (pageURL.pathname === '/qisi' || pageURL.pathname === '/qisi/') {
+        if (pageURL.pathname === '/' || pageURL.pathname === '/qisi' || pageURL.pathname === '/qisi/') {
           const page = updater ? await updater.page(pageURL.searchParams.get('trial')) : render(html,await library.read());
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
           return res.end(page);

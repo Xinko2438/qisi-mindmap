@@ -1,7 +1,8 @@
 const fs=require('fs'),path=require('path'),net=require('net'),assert=require('node:assert/strict'),{spawn}=require('child_process');
-const {chromium}=require(process.env.PLAYWRIGHT_PATH);
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const dir=path.resolve(process.argv[2]),exe=path.join(dir,'栖思.exe');
 const home=fs.mkdtempSync(path.join(require('os').tmpdir(),'qisi-desktop-'));
+fs.writeFileSync(path.join(home,'client.json'),JSON.stringify({keepInTray:false}));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const nextPort=()=>new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const port=s.address().port;s.close(()=>resolve(port))})});
 let child,browser,desk,d;
@@ -25,7 +26,7 @@ async function launch(port,from){
  d=ctx.pages()[0]||await ctx.waitForEvent('page');
  d.setDefaultTimeout(12000);
  d.on('pageerror',e=>console.log('page error',e.message));
- try{await d.waitForURL(origin+'/qisi',{waitUntil:'domcontentloaded',timeout:30000});await d.locator('#qisi-win-controls').waitFor();await d.locator('#qisi-disk-pill').waitFor()}
+ try{await d.waitForURL(origin+'/',{waitUntil:'domcontentloaded',timeout:30000});await d.locator('#qisi-win-controls').waitFor();await d.locator('#qisi-disk-pill').waitFor()}
  catch(e){console.log('startup',d.url(),(await d.locator('body').innerText()).slice(0,120));throw e}
  assert.equal(await d.locator('[title="在浏览器打开"]').count(),1);
  assert.equal(await d.locator('#qisi-disk-pill').getAttribute('title'),'点击打开本地导图文件夹');
@@ -43,7 +44,7 @@ async function close(){
  const origin=await launch(first);
  browser=await chromium.launch({executablePath:process.env.BROWSER_PATH,headless:true});
  const b=await browser.newPage({viewport:{width:1340,height:800}});
- await b.goto(origin+'/qisi');
+ await b.goto(origin+'/');
  await b.locator('#qisi-disk-pill').waitFor();
  const before=await b.evaluate(()=>Zhijian.getState().view);
  await edit(d,1,'from native');await expect(b,1,'from native');

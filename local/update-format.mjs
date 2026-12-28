@@ -4,7 +4,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile, lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
-export const assetName = 'Qisi-update-desktop.json';
+export const assetName = 'Qisi-update-tray.json';
 export const assetLimit = 8 * 1024 * 1024;
 export const publicKey = createPublicKey({
   key:Buffer.from('MCowBQYDK2VwAyEANkIKAZ/5iQgcWm8FyqeWUkUJoeNq6BqxQqdkjOkg0SM=','base64'), format:'der', type:'spki'
