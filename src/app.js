@@ -320,7 +320,20 @@ window.addEventListener('beforeunload',e=>{inspectorUI?.flush();finishEdit();if(
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(state.viewTimer){clearTimeout(state.viewTimer);state.viewTimer=null;state.dirty=true;}inspectorUI?.flush();finishEdit();saveLocal();}});
 // Responsive camera preservation is handled by workspace-ui, without refitting on every resize.
 window.addEventListener('error',e=>{status('发生错误 · 请备份当前内容',true);console.error('Workbench error:',e.error);});
-const features=window.ZFeatures.create({state,map,commit,dialog,closeModal,toast,finishEdit,scheduleSave,select,switchMap,renderAll,download,promptDialog,confirmDialog,showDetail,action,getLibrary:()=>lib,replaceLibrary:value=>{lib=value;}});
+const features=window.ZFeatures.create({state,map,commit,dialog,closeModal,toast,finishEdit,scheduleSave,select,switchMap,renderAll,download,promptDialog,confirmDialog,showDetail,action,getLibrary:()=>lib,replaceLibrary:value=>{lib=value;},
+ syncLibrary(next,histories){
+  const prev=lib,oldHist=state.histories;
+  try{
+   if(state.detail)closeDetail();
+   lib=next;state.histories=histories;
+   const m=map();
+   if(prev.activeId!==m.id||!m.nodes[state.sel])state.sel=m.rootId;
+   if(state.focus&&!m.nodes[state.focus])state.focus=null;
+   if(state.relationId&&!m.relations.some(r=>r.id===state.relationId))relationUI?.deselect();
+   for(const id of [...state.multiSelection])if(!m.nodes[id])state.multiSelection.delete(id);
+   selectionUI?.syncValidity();renderAll();applyView();
+  }catch(e){lib=prev;state.histories=oldHist;throw e;}
+ }});
  appearanceUI=window.ZAppearance.create({state,map,commit,finishEdit,closeDetail,toast,canvas,renderMap,ensureSelectionVisible,onVisibility:opened=>workspaceUI?.panelChanged(opened)});
  dragUI=window.ZDragPreview.create({state,map,measure,setView,viewChanged});
  workspaceUI=window.ZWorkspace.create({state,map,commit,select,renderAll,renderSidebar,renderMap,action,toast,canvas,storageKey:STORAGE_KEY,getLibrary:()=>lib,finishEdit,setView,applyView,viewChanged,ensureSelectionVisible,dateText,icon,startEdit,toggleNode,nodeMenu,hideMenu,dialog,closeModal,exportJSON,exportPortable,saveDiagnostics:()=>({conflict:state.conflict,blocked:storageBlocked,dirty:state.dirty,hasRevision:!!lastRevision,file:!!state.fileHandle,name:state.fileHandle?.name||'',fileError:state.fileError,fileWriting:state.fileWriting,filePending:state.filePending})});

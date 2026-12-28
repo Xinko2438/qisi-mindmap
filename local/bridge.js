@@ -2,6 +2,12 @@
 (() => {
 'use strict';
 const host = window.__qisiLocalHost || {};
+if(!host.openFolder && navigator.platform.startsWith('Win'))host.openFolder=async()=>{
+  try{
+    const r=await fetch('/api/qisi/open-maps-folder',{method:'POST',headers:{'X-Qisi-Folder':'open'}});
+    if(!r.ok)throw Error();
+  }catch{api.toast('无法打开导图文件夹，请检查栖思是否正在运行。',true);}
+};
 delete window.__qisiLocalHost;
 const updater = window.__qisiUpdate;
 delete window.__qisiUpdate;
@@ -48,8 +54,8 @@ async function transaction(mode, run) {
 }
 
 function persist(next) {
-  if (journal?.text === next?.text && journal?.extras === next?.extras &&
-      journal?.against === next?.against && !unavailable) return;
+  if (!unavailable && journal?.text === next?.text && journal?.extras === next?.extras &&
+      journal?.against === next?.against) return;
   const seq = ++sequence;
   journal = next && {...next, key:ownKey, seq, at:Date.now()};
   durable = false;
@@ -245,6 +251,20 @@ function additions(base, remote, receipt = false) {
   return extra;
 }
 
+// A peer may have moved without changing content. Withhold our old camera
+// from the next save unless the user has actually moved it here.
+const passiveViews=new Map();
+function outgoing(text) {
+  if (!passiveViews.size) return text;
+  const lib=JSON.parse(text);
+  for(const m of lib.maps){
+    const passive=passiveViews.get(m.id);
+    if(!passive)continue;
+    if(equal(m.view,passive.local))m.view=passive.disk;
+    else passiveViews.delete(m.id);
+  }
+  return JSON.stringify(lib);
+}
 function adoptExtra(extra,base,remote) {
   const live = api.getLibrary();
   const views = new Map();
@@ -270,7 +290,7 @@ function adoptExtra(extra,base,remote) {
   const local = merge(unpack(mem.get(QISI_KEY)));
   const queued = latestPending && merge(unpack(latestPending));
   merge(ZCore.clone(live));
-  updateViews(live.maps);
+  // The other window owns its camera. Keep this canvas still.
   live.maps.push(...ZCore.clone(extra));
   mem.set(QISI_KEY,local);
   latestPending = queued;
@@ -289,6 +309,137 @@ function acknowledge(version, text) {
     restored = null;
     if (!row.extras && !row.shared.length) forget(row).catch(() => {});
   }
+}
+
+// One event is an invalidation, never an edit. Read the latest snapshot and
+// compare base / this window / disk; concurrent edits to one node are atomic.
+function choice(base,local,remote) {
+  if (equal(local,base)) return remote;
+  if (equal(remote,base) || equal(local,remote)) return local;
+  throw Error('concurrent change');
+}
+function union(...rows) { return new Set(rows.flatMap(x=>Object.keys(x))); }
+function mergeMap(base,local,remote) {
+  if (!base || !local || !remote) {
+    const content=m=>m && mapContent(m);
+    if (equal(content(local),content(base))) return remote;
+    if (equal(content(remote),content(base))) return local;
+    return choice(base,local,remote);
+  }
+  const out={};
+  for (const k of union(base,local,remote)) {
+    if (k==='nodes') {
+      const nodes=Object.create(null);
+      for (const id of union(base.nodes,local.nodes,remote.nodes)) {
+        const n=choice(base.nodes[id],local.nodes[id],remote.nodes[id]);
+        if(n) nodes[id]=n;
+      }
+      out.nodes=nodes;
+    } else if (k==='view') out.view=local.view;
+    else if (k==='updatedAt') out[k]=[local[k],remote[k]].sort().pop();
+    else out[k]=choice(base[k],local[k],remote[k]);
+  }
+  return out;
+}
+function mergeLibrary(base,local,remote) {
+  if (base.libraryId!==remote.libraryId || local.libraryId!==remote.libraryId) throw Error('library replaced');
+  const byId=lib=>new Map(lib.maps.map(m=>[m.id,m]));
+  const b=byId(base),l=byId(local),r=byId(remote);
+  const oldOrder=lib=>lib.maps.map(m=>m.id).filter(k=>b.has(k));
+  const order=choice(oldOrder(base),oldOrder(local),oldOrder(remote));
+  const ids=new Set([...order,...r.keys(),...l.keys(),...b.keys()]);
+  const maps=[...ids].map(id=>mergeMap(b.get(id),l.get(id),r.get(id))).filter(Boolean);
+  const out={...local,maps,activeId:maps.some(m=>m.id===local.activeId)?local.activeId:remote.activeId};
+  for (const key of ['docs','templates']) out[key]=choice(base[key],local[key],remote[key]);
+  // Snapshots are append-only with a rolling limit of eight.
+  if (equal(local.snapshots,base.snapshots)) out.snapshots=remote.snapshots;
+  else if(!equal(remote.snapshots,base.snapshots)){
+    const old=new Map(base.snapshots.map(s=>[s.id,s])),combined=new Map(remote.snapshots.map(s=>[s.id,s]));
+    for(const item of local.snapshots) {
+      if(old.has(item.id) && equal(old.get(item.id),item)) continue;
+      if(combined.has(item.id) && !equal(combined.get(item.id),item)) throw Error('snapshot conflict');
+      combined.set(item.id,item);
+    }
+    out.snapshots=[...combined.values()].slice(-8);
+  }
+  const validated=ZCore.validateLibrary(out);
+  if (!equal(validated.maps.map(mapContent),maps.map(mapContent))) throw Error('incompatible merge');
+  return validated;
+}
+function occupied(allowTitle=false) {
+  const s=api?.state;
+  return !s || s.loading || s.pointer || s.pinch || (s.canvasTrial && !s.editing) || s.nodeWidthDragging ||
+    s.relationDragging || s.linkFrom || s.fileWriting || s.filePending || busy() || (editing() && !(allowTitle && s.editing)) ||
+    (document.activeElement?.matches('input,textarea,[contenteditable=true]') &&
+      !(allowTitle && s.editing && document.activeElement===byId('inline-editor'))) ||
+    document.querySelector('dialog[open]');
+}
+function integrate(base,remote) {
+  const live=api.getLibrary();
+  const next=mergeLibrary(base,live,remote);
+  const saved=mergeLibrary(base,unpack(mem.get(QISI_KEY)),remote);
+  const pending=latestPending && ZCore.serializeLibrary(mergeLibrary(base,unpack(latestPending),remote));
+  const text=ZCore.serializeLibrary(saved);
+  // Undo snapshots contain whole maps. Rebase them too, or an ordinary undo
+  // would silently revert someone else's edit. Stop at the first unsafe entry.
+  const histories=new Map();
+  for (const [id,h] of api.state.histories) {
+    const before=base.maps.find(m=>m.id===id), after=remote.maps.find(m=>m.id===id);
+    if (!after) continue;
+    if (!before || equal(mapContent(before),mapContent(after))) { histories.set(id,h);continue; }
+    function rebase(stack) {
+      const safe=[];
+      for(const entry of [...stack].reverse()) {
+        try {
+          const map=mergeMap(before,entry.map,after);
+          ZCore.validateLibrary({...next,maps:next.maps.map(m=>m.id===id?map:m)});
+          safe.unshift({...entry,map:ZCore.clone(map)});
+        } catch { break; }
+      }
+      return safe;
+    }
+    histories.set(id,{undo:rebase(h.undo),redo:rebase(h.redo),group:null,at:0});
+  }
+  api.syncLibrary(next,histories);
+  mem.set(QISI_KEY,text);
+  latestPending=pending;
+}
+let pendingSignal=false, wakeTimer, blockedEdit;
+function wake(version=true) {
+  pendingSignal=version;
+  if (wakeTimer || reloading || diskOutdated) return;
+  const pump=()=>{
+    wakeTimer=null;
+    if (!pendingSignal || diskOutdated || reloading) return;
+    if (pendingSignal===knownDiskVersion) {pendingSignal=false;return;}
+    if (inFlight || reconciling || checking || occupied(true) || api.state.dirty ||
+        (blockedEdit && api.state.editing===blockedEdit)) {
+      wakeTimer=setTimeout(pump,180);return;
+    }
+    pendingSignal=false;
+    readBack();
+  };
+  wakeTimer=setTimeout(pump,16);
+}
+function subscribe() {
+  if (!window.EventSource) return;
+  const stream=new EventSource('/api/qisi/events');
+  stream.onmessage=e=>{if(e.data && e.data!==knownDiskVersion) wake(e.data);};
+  window.addEventListener('pagehide',()=>stream.close(),{once:true});
+
+}
+// WebView shutdown does not run beforeunload. Confirm even large IndexedDB
+// writes before allowing the native window to disappear.
+if (window.__QISI_DESKTOP_HOST__ && window.chrome?.webview) {
+  host.openFolder=()=>window.chrome.webview.postMessage({type:'qisi-folder'});
+  window.__qisiCloseReady=()=>{
+    if (!api || busy() || api.state.fileWriting || api.state.filePending) return false;
+    if (api.state.editing) { api.finishEdit(); return false; }
+    capture();
+    if (api.state.dirty || api.state.viewTimer || api.state.fileError) return false;
+    return durable && !unavailable && !inFlight && !reconciling &&
+      (!latestPending || diskOutdated || flushError);
+  };
 }
 
 async function readBack() {
@@ -317,11 +468,30 @@ async function readBack() {
     }
     const base = unpack(written ? uncertain : confirmed);
     if (!written) extra = additions(base,remote);
-    if (!extra) { diskOutdated = true; refreshDrafts(JSON.stringify(library)); return; }
+    if (!extra && (occupied(true) || api.state.dirty)) {wake(diskVersion); return;}
+    if (!extra && api.state.editing) {
+      const id=api.getLibrary().activeId, node=api.state.editing.id;
+      const prior=base.maps.find(m=>m.id===id), next=remote.maps.find(m=>m.id===id);
+      // Never replace the node under an active editor or detach its IME.
+      if (!next || !prior || !equal(prior.nodes[node],next.nodes[node])) {
+        blockedEdit=api.state.editing;wake(diskVersion);return;
+      }
+    }
+    if (!extra) {
+      try { integrate(base,remote); }
+      catch {diskOutdated=true;refreshDrafts(JSON.stringify(library));return;}
+    }
     try {
       if (written && latestPending === uncertain) latestPending = null;
-      adoptExtra(extra,base,remote);
+      if (extra) adoptExtra(extra,base,remote);
     } catch { diskOutdated = true; return; }
+    for(const m of api.getLibrary().maps){
+      const disk=remote.maps.find(x=>x.id===m.id);
+      const old=base.maps.find(x=>x.id===m.id);
+      if(disk && old && !equal(old.view,disk.view) &&
+          (equal(m.view,old.view)||equal(m.view,passiveViews.get(m.id)?.local)))
+        passiveViews.set(m.id,{local:{...m.view},disk:{...disk.view}});
+    }
     acknowledge(diskVersion,JSON.stringify(library));
     if (!latestPending && !api.state.dirty) {
       // Acknowledgement may repack assets or change top-level key order.
@@ -340,8 +510,8 @@ async function readBack() {
 }
 
 async function flushNext() {
-  if (diskOutdated || inFlight || reconciling || !latestPending || reloading) return;
-  const payload = latestPending;
+  if (diskOutdated || inFlight || reconciling || !latestPending || reloading || uncertain) return;
+  const payload = outgoing(latestPending);
   latestPending = null;
   inFlight = payload;
   flushError = false;
@@ -660,7 +830,8 @@ window.addEventListener('beforeunload',e => {
   }
 });
 window.addEventListener('pagehide',capture);
-window.addEventListener('pageshow',() => {
+window.addEventListener('pageshow',e => {
+  if(e.persisted)subscribe();
   reloading = false;
   capture();
   if (latestPending) retry();
@@ -752,6 +923,12 @@ window.addEventListener('load', () => {
   `;
   document.head.append(style);
   installDiskControls(pill);
+  subscribe();
+  if (!window.__QISI_DESKTOP_HOST__) {
+    const link=document.createElement('link');
+    link.rel='manifest';link.href='/qisi/manifest.webmanifest';document.head.append(link);
+    navigator.serviceWorker?.register('/qisi/sw.js',{scope:'/qisi'}).catch(()=>{});
+  }
   updater?.mount(pill, () => {
     capture();
     if (!api || api.state.dirty || api.state.viewTimer || api.state.pointer || editing() ||

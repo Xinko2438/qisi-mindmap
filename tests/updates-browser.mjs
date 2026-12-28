@@ -62,7 +62,7 @@ try {
     await p.waitForFunction(()=>!Zhijian.getState().dirty&&document.querySelector('#qisi-disk-pill').textContent.includes('硬盘直存'));
     assert.equal((await read()).library.maps[0].nodes['organize-1'].title,'升级后修改');
   });
-  await run('edit during transfer cancels activation',async ({p,open,node,status,feed})=>{
+  await run('edit during transfer cancels activation',async ({p,open,node,status,feed,read})=>{
     await open();
     await status.filter({hasText:'更新到 v20.0.0'}).waitFor();
     let release;
@@ -72,7 +72,9 @@ try {
     } finally {release();}
     await p.locator('#qisi-update-dialog').filter({hasText:'暂停切换'}).waitFor();
     assert.equal(await p.locator('body').getAttribute('data-upgrade-proof'),null);
-    assert(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.includes(':draft:v1:')&&localStorage[k].includes('下载期间的新输入'))));
+    const draft=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.includes(':draft:v1:')&&localStorage[k].includes('下载期间的新输入')));
+    // The dialog can blur the field. An already confirmed write clears its draft.
+    if (!draft) assert.equal((await read()).library.maps[0].nodes['organize-1'].title,'下载期间的新输入');
   });
   await run('crashed trial returns to the prior editor',async ({p,open,read,status,issue,feed})=>{
     await issue('21.0.0',async dir=>{

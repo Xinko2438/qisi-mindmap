@@ -65,9 +65,27 @@ export class Library {
   // owns paths and bootstrap data; the transaction and draft protocols are shared.
   constructor(mapsDir, {bootstrap, filename, revision, validate, sort} = {}) {
     this.bootstrap = bootstrap;
-    this.filename = filename || ((map,prev) => prev?.name ?? 'map-'+map.id+'.qisi.json');
+    this.filename = filename || ((map,prev) => {
+      // Retain title-based filenames for existing libraries using that format.
+      const suffix='__'+map.id+'.qisi.json';
+      if (prev?.name.endsWith(suffix) || (!prev && this.named)) {
+        const title=String(map.title||map.nodes[map.rootId]?.title||'').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')
+          .replace(/\s+/g,' ').trim().slice(0,48).replace(/[. ]+$/g,'');
+        return (title||'未命名导图')+suffix;
+      }
+      return prev?.name ?? 'map-'+map.id+'.qisi.json';
+    });
     this.revision = revision || ((meta,files) => digest(JSON.stringify([meta,files])));
-    this.validate = validate || (lib => Core.validateLibrary(lib));
+    this.validate = validate || (lib => {
+      // Legacy archives can have notes longer than the interactive note limit.
+      // Validate a projection and keep every original byte in the saved record.
+      if (!lib.maps.some(m=>Object.values(m.nodes).some(n=>typeof n.note==='string' && n.note.length>Core.LIMITS.note)))
+        return Core.validateLibrary(lib);
+      const checked=structuredClone(lib);
+      for(const m of checked.maps)for(const n of Object.values(m.nodes))
+        if(typeof n.note==='string')n.note=n.note.slice(0,Core.LIMITS.note);
+      Core.validateLibrary(checked);
+    });
     this.sort = sort;
     this.dir = path.resolve(mapsDir);
     this.metaDir = path.join(this.dir, '_meta');
@@ -97,7 +115,9 @@ export class Library {
       files.set(map.id,{name,map});
     }
     const entries = [...files.values()];
+    this.named=entries.some(({name,map})=>name.endsWith('__'+map.id+'.qisi.json'));
     if (this.sort) entries.sort(this.sort);
+    else if(this.named) entries.sort((a,b)=>String(b.map.updatedAt||'').localeCompare(String(a.map.updatedAt||''))||a.name.localeCompare(b.name,'zh-Hans'));
     const order = new Set([...meta.mapOrder, ...entries.map(entry => entry.map.id)]);
     const maps = [...order].filter(id=>files.has(id)).map(id=>files.get(id).map);
     const {schemaVersion,mapOrder,...shared} = meta;

@@ -1,45 +1,114 @@
-import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+// Both launchers use this entry point. The first process serves this local
+// installation; browser tabs and desktop windows keep it alive via SSE.
+import {spawn} from 'node:child_process';
+import {readFile,writeFile,mkdir,realpath,access} from 'node:fs/promises';
+import {randomBytes,createHmac} from 'node:crypto';
+import {homedir} from 'node:os';
 import path from 'node:path';
-import { start, defaultPort, defaultData } from './server.mjs';
+import {fileURLToPath} from 'node:url';
+import {start,defaultPort,defaultData} from './server.mjs';
 
-const port = Number(process.env.QISI_PORT || defaultPort);
-const dataDir = process.env.QISI_DATA_DIR || defaultData();
-
-function open(url) {
-  console.log('栖思  '+url);
-  console.log('导图库  '+path.join(dataDir,'maps'));
-  if (process.argv.includes('--no-open') || process.env.QISI_NO_OPEN === '1') return;
-  const [program,...args] = process.platform === 'win32'
-    ? ['rundll32.exe','url.dll,FileProtocolHandler',url]
-    : [process.platform === 'darwin' ? 'open' : 'xdg-open',url];
-  const child = spawn(program,args,{detached:true,stdio:'ignore',windowsHide:true});
-  child.on('error',()=>console.log('请在浏览器打开上面的网址。'));
-  child.unref();
+const desktop=process.argv.includes('--desktop');
+const verify=process.env.QISI_VERIFY_HOME;
+const profile=verify || path.join(process.env.LOCALAPPDATA || homedir(),'QisiDesktop');
+const root=await realpath(fileURLToPath(new URL('../',import.meta.url)));
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const config=await readFile(path.join(profile,'settings.json'),'utf8').then(s=>JSON.parse(s.replace(/^\uFEFF/,'')),e=>{
+  if(e.code==='ENOENT')return {};
+  throw e;
+});
+const port=Number(process.env.QISI_PORT || config.port || defaultPort);
+const dataDir=process.env.QISI_DATA_DIR || config.dataDir || (verify?path.join(verify,'data'):defaultData());
+const origin='http://127.0.0.1:'+port;
+const maps=path.join(dataDir,'maps');
+const browserOnly=process.argv.includes('--browser');
+const manual=!desktop && !process.argv.includes('--ensure');
+const idle=verify?3500:45000;
+let timer,app,active=0;
+function clients(n){
+  active=n;
+  clearTimeout(timer);
+  if (!manual && !active) timer=setTimeout(()=>app?.close(),idle);
 }
-
-async function runningHere() {
-  const origin = 'http://127.0.0.1:'+port;
-  try {
-    const meta = JSON.parse(await readFile(path.join(dataDir,'maps','_meta','library-meta.json'),'utf8'));
-    const response = await fetch(origin+'/api/qisi/health',{redirect:'error',signal:AbortSignal.timeout(3000)});
-    const info = await response.json();
-    return info.service === 'qisi-local' && info.ready && meta.libraryId && meta.libraryId === info.libraryId;
-  } catch { return false; }
-}
-
-try {
-  const server = await start({port,dataDir});
-  console.log('保持此窗口开启。结束编辑并确认已保存后，可按 Ctrl+C 停止。');
-  open(server.origin+'/qisi');
-  for (const event of ['SIGINT','SIGTERM']) process.once(event,()=>server.close());
-} catch (error) {
-  if (error.code === 'EADDRINUSE' && await runningHere()) {
-    open('http://127.0.0.1:'+port+'/qisi');
-  } else {
-    console.error(error.code === 'EADDRINUSE'
-      ? '端口已被占用。请关闭冲突的程序或设置 QISI_PORT。'
-      : '启动失败。请检查 Node.js 版本、数据目录权限和图库文件。详见 README。');
-    process.exitCode = 1;
+async function run(){
+  if (!Number.isInteger(port)||port<1024||port>65535||!path.isAbsolute(dataDir))throw Error('invalid settings');
+  // Never silently create a demo library if a configured disk went missing.
+  if (config.existingOnly && !process.env.QISI_DATA_DIR) await access(path.join(maps,'_meta','library-meta.json'));
+  // The console launcher can exit without taking an active desktop down.
+  if (browserOnly) {
+    await new Promise((resolve,reject)=>{
+      const child=spawn(process.execPath,['local/start.mjs','--ensure'],{
+        cwd:root,detached:true,windowsHide:true,stdio:['ignore','pipe','ignore']
+      });
+      const timer=setTimeout(()=>finish(false),25000);
+      let complete=false;
+      function finish(ok){
+        if(complete)return;
+        complete=true;clearTimeout(timer);child.stdout.destroy();child.unref();
+        if(ok)resolve();else reject(Error('not ready'));
+      }
+      child.once('error',()=>finish(false));
+      child.stdout.once('end',()=>finish(false));
+      let raw='';
+      child.stdout.on('data',chunk=>{
+        raw+=chunk;
+        if (raw.includes('\n')) {
+          try{finish(JSON.parse(raw).port===port);}catch{finish(false);}
+        }
+      });
+    });
+    if(process.env.QISI_NO_OPEN!=='1'){
+      const child=spawn('rundll32.exe',['url.dll,FileProtocolHandler',origin+'/qisi'],{detached:true,stdio:'ignore',windowsHide:true});
+      child.on('error',()=>console.error('请在浏览器打开 '+origin+'/qisi'));child.unref();
+    }
+    return;
   }
+  await mkdir(profile,{recursive:true});
+  const file=path.join(profile,'service-'+port+'.key');
+  const secret=randomBytes(32);
+  const sign=(key,challenge)=>createHmac('sha256',key).update(JSON.stringify([challenge,root,path.resolve(dataDir)])).digest('hex');
+  let id;
+  try {
+    app=await start({port,dataDir,onClients:clients,proof:c=>sign(secret,c),
+      updates:verify?{storage:path.join(profile,'updates')}:true});
+    await writeFile(file,secret,{mode:0o600});
+    id=app.libraryId;
+    clients(0);
+    for(const event of ['SIGINT','SIGTERM']) process.once(event,()=>{clearTimeout(timer);app.close();});
+  } catch(e) {
+    if (e.code!=='EADDRINUSE') throw e;
+    // Concurrent launches may race initialization. Never attach to another
+    // installation or data directory, even if it has an identical library ID.
+    for(let i=0;i<20;i++){
+      try{
+        const challenge=randomBytes(24).toString('hex');
+        const res=await fetch(origin+'/api/qisi/owner',{headers:{'X-Qisi-Challenge':challenge},
+          redirect:'error',signal:AbortSignal.timeout(800)});
+        const info=await res.json();
+        if(res.ok && info.proof===sign(await readFile(file),challenge)){
+          id=info.libraryId;break;
+        }
+      }catch{}
+      await delay(200);
+    }
+    if(!id) throw e;
+  }
+  if(desktop || !manual) {
+    console.log(JSON.stringify({port,libraryId:id,maps}));
+    return;
+  }
+  console.log('栖思 '+origin+'/qisi');
+  if(!process.argv.includes('--no-open') && process.env.QISI_NO_OPEN!=='1'){
+    const [cmd,...args]=process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',origin+'/qisi']:
+      [process.platform==='darwin'?'open':'xdg-open',origin+'/qisi'];
+    const child=spawn(cmd,args,{detached:true,stdio:'ignore',windowsHide:true});
+    child.on('error',()=>console.log('请在浏览器打开上方地址。'));child.unref();
+  }
+  if(app) console.log('请保留此窗口。关闭所有栖思窗口并确认保存后，可按 Ctrl+C 退出。');
 }
+run().catch(async e=>{
+  clearTimeout(timer);
+  if(app)await app.close();
+  console.error(e.code==='EADDRINUSE'?'端口已占用，请检查是否有其他版本在运行。':'启动失败，请检查图库路径、保存状态和读写权限。');
+  process.exitCode=1;
+});

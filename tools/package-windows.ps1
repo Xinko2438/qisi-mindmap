@@ -1,6 +1,6 @@
 # Build a portable ZIP from explicit inputs only. Keep user libraries out.
 [CmdletBinding()]
-param([string]$OutputFile = '')
+param([string]$OutputFile = '',[string]$SdkArchive='')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutputFile) {
@@ -11,7 +11,10 @@ if (-not $OutputFile) {
 $OutputFile = [IO.Path]::GetFullPath($OutputFile)
 if (Test-Path -LiteralPath $OutputFile) {throw "Output already exists: $OutputFile"}
 & (Join-Path $PSScriptRoot 'windows-runtime.ps1')
+& (Join-Path $PSScriptRoot 'build-desktop.ps1') -SdkArchive $SdkArchive
 $inputs = @(
+    'runtime/Qisi.exe','runtime/Microsoft.Web.WebView2.Core.dll','runtime/Microsoft.Web.WebView2.WinForms.dll',
+    'runtime/WebView2Loader.dll','runtime/WebView2-LICENSE.txt','runtime/WebView2-NOTICE.txt','windows/qisi.ico',
     'qisi.html', 'Start-Qisi.cmd', 'README.md', 'LICENSE', 'package.json',
     'local/start.mjs', 'local/server.mjs', 'local/library.mjs', 'local/bridge.js', 'local/model.cjs',
     'local/updates.mjs', 'local/update-format.mjs', 'local/update-ui.js',
@@ -36,7 +39,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::Open($OutputFile,[IO.Compression.ZipArchiveMode]::Create)
 try {
     foreach ($name in $inputs) {
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $root $name), "Qisi/$name")
+        $target=$name
+        if($name -eq 'runtime/Qisi.exe') {$target=([string][char]0x6816)+[char]0x601d+'.exe'}
+        elseif ($name -match '\.dll$|^windows/qisi\.ico$') {$target=Split-Path -Leaf $name}
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $root $name), "Qisi/$target")
     }
 } finally { $archive.Dispose() }
 Get-FileHash -LiteralPath $OutputFile -Algorithm SHA256 | Format-List Hash,Path
