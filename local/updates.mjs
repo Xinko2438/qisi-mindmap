@@ -113,6 +113,9 @@ export class Updates {
   }
 
   async init() {
+    // Unpublished builds may run locally but must never follow a release
+    // pointer or query the feed. Stable package validation remains strict.
+    if (!valid(this.version)) { this.#readOnly=true; return this; }
     try {
       this.#initial=await fingerprint(this.#root);
       if (this.#initial.version!==this.version || this.#initial.git==='modified' || this.#initial.git==='unknown') this.#readOnly=true;
@@ -137,8 +140,11 @@ export class Updates {
   get #pointer(){return path.join(this.#dir,'active.json');}
   get #local(){return this.#readOnly || this.#initial?.git!=='portable';}
   #verify(bytes,version) {
-    try {return unpack(bytes,version,this.#key);}
+    let payload;
+    try { payload=unpack(bytes,version,this.#key); }
     catch {fail('untrusted');}
+    if (payload.host!==this.#initial.host) fail('incompatible');
+    return payload;
   }
   async #guard() {
     if (this.#readOnly || !isDeepStrictEqual(this.#initial,await fingerprint(this.#root))) fail('protected');
@@ -178,6 +184,7 @@ export class Updates {
   }
 
   async check(manual=false) {
+    if (!valid(this.version)) return {current:this.version,local:true,status:'protected'};
     if(this.#checking) return this.#checking;
     if(this.#cache && Date.now()-this.#cache.at<(manual?10000:21600000))return this.#cache.result;
     this.#offer=null;

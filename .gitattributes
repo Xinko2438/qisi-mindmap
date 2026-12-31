@@ -1,3 +1,4 @@
 # Reproducible HTML build and byte-for-byte FILES.sha256 on all platforms.
 * -text
 *.cmd whitespace=cr-at-eol
+v2/build.cjs whitespace=cr-at-eol

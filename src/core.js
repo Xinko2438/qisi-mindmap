@@ -41,12 +41,51 @@ function assertSupportedExtensions(raw){
  if(!editorAvailable&&(Array.isArray(raw.relations)?raw.relations:[]).some(r=>['labelItalic','labelUnderline'].some(k=>r?.style?.[k]!==undefined)))unsupportedExtension('此导入工具不支持关系文字扩展样式，无法安全保留内容；请使用栖思页面。');
  if(!editorAvailable&&(Array.isArray(raw.relations)?raw.relations:[]).some(r=>r?.style?.labelFontFamily!==undefined&&!['auto','sans','serif','system','mono'].includes(r.style.labelFontFamily)))unsupportedExtension('此导入工具不支持关系文字扩展字体，无法安全保留内容；请使用栖思页面。');
 }
+// Compatible producers may attach JSON data the editor does not understand.
+// Keep those fields opaque through normalization, undo, export and read-back.
+// Known properties must still pass their own validators (including defaults).
+const mapFields=new Set(['id','title','rootId','roots','rootPositions','nodes','relations','layout',
+ 'appearance','levelStyles','view','updatedAt']);
+const nodeFields=new Set(['id','title','note','children','collapsed','color','side','mark','fontSize',
+ 'fontFamily','fontWeight','fontItalic','fontUnderline','textColor','fillColor','borderColor',
+ 'shape','nodeWidth','summaryOf','summaryOffset','images','inlineImages','textRuns','table']);
+function extensionKeys(value,kind){
+ const known=kind==='map'?mapFields:nodeFields;
+ return Object.keys(value).filter(key=>!known.has(key));
+}
+function preserveExtensions(raw,target,kind){
+ for(const key of extensionKeys(raw,kind)){
+  if(key==='__proto__'||key==='constructor'||key==='prototype')
+   unsupportedExtension('含无法安全保留的扩展字段，请保留原件。');
+  if(raw[key]!==undefined)target[key]=clone(raw[key]);
+ }
+}
+const LEVEL_EDITOR='0.18.0';
+function needsLevelFormat(map){
+ return map?.levelStyles!==undefined || Object.values(map?.nodes||{}).some(n=>n?.fontItalic===false||n?.fontUnderline===false);
+}
+function unwrapMap(raw){
+ if(raw?.format!=='qisi-map')return raw;
+ if(raw.version!==2||raw.minEditor!==LEVEL_EDITOR||!raw.map||raw.map.format!==undefined||
+   Object.keys(raw).some(k=>!['format','version','minEditor','map'].includes(k)))
+  unsupportedExtension('单图格式不受支持，请先保留原件。');
+ return raw.map;
+}
+function fileMap(map){
+ return needsLevelFormat(map)?{format:'qisi-map',version:2,minEditor:LEVEL_EDITOR,map}:map;
+}
 function validateMap(raw){
+ raw=unwrapMap(raw);
  assertSupportedExtensions(raw);
  if(!raw||typeof raw!=='object'||!idOK(raw.id)||!idOK(raw.rootId)||!raw.nodes||typeof raw.nodes!=='object'||Array.isArray(raw.nodes))throw Error('导图结构不正确。');
+ if(raw.format==='qisi-map'||raw.minEditor!==undefined)unsupportedExtension('导图含未识别的格式标记。');
  const appearance=raw.appearance===undefined?undefined:V.normalizeAppearance(raw.appearance);
  const entries=Object.entries(raw.nodes);if(!entries.length||entries.length>LIMITS.nodes)throw Error('单张导图需包含 1–'+LIMITS.nodes+' 个节点。');
  const m={id:raw.id,title:'',rootId:raw.rootId,nodes:{},relations:[],layout:['both','right','left'].includes(raw.layout)?raw.layout:'both',view:{x:0,y:0,k:1},updatedAt:typeof raw.updatedAt==='string'?raw.updatedAt:new Date().toISOString(),...(appearance?{appearance}:{})};
+ if(raw.levelStyles!==undefined){
+  try{m.levelStyles=V.validateLevelStyles(raw.levelStyles);}
+  catch{unsupportedExtension('层级规则无效或版本过新，不能安全保存。');}
+ }
  for(const [id,n]of entries){
   if(!idOK(id)||!n||n.id!==id||typeof n.title!=='string'||n.title.length>LIMITS.title||!Array.isArray(n.children)||!n.children.every(idOK))throw Error('节点标识、标题或子节点不合法。');
   if(n.note!=null&&(typeof n.note!=='string'||n.note.length>LIMITS.note))throw Error('备注过长或格式不正确。');
@@ -58,6 +97,7 @@ function validateMap(raw){
   if(n.mark)m.nodes[id].mark=n.mark;
   if(Number.isFinite(n.fontSize)&&n.fontSize>=10&&n.fontSize<=48)m.nodes[id].fontSize=n.fontSize;
   V.validateNodeExtras(n,m.nodes[id]);Q.extras(n,m.nodes[id]);I.extras(n,m.nodes[id]);
+  preserveExtensions(n,m.nodes[id],'node');
  }
  if(!Object.hasOwn(m.nodes,m.rootId))throw Error('缺少中心主题。');
  const roots=raw.roots===undefined?[m.rootId]:raw.roots;if(!Array.isArray(roots)||!roots.length||roots.length>LIMITS.nodes||!roots.every(idOK)||new Set(roots).size!==roots.length||!roots.includes(m.rootId))throw Error('独立主题列表无效。');m.roots=[...roots];m.rootPositions={};
@@ -69,6 +109,7 @@ function validateMap(raw){
  for(const id of roots){walk(id,0);m.nodes[id].collapsed=false;}if(seen.size!==entries.length)throw Error('存在未登记的游离节点。');m.title=label(m.nodes[m.rootId],'未命名导图');
  if(raw.relations!==undefined&&!Array.isArray(raw.relations))throw Error('关系线必须是数组。');
  const relIds=new Set();for(const r of(raw.relations||[])){const label=r?.label??'';if(m.relations.length>=500)throw Error('关系线数量过多。');if(!r||!idOK(r.id)||relIds.has(r.id)||!Object.hasOwn(m.nodes,r.from)||!Object.hasOwn(m.nodes,r.to)||r.from===r.to||typeof label!=='string'||label.length>200)throw Error('关系线格式不正确。');relIds.add(r.id);m.relations.push({id:r.id,from:r.from,to:r.to,label,...R.extras(r)});}
+ preserveExtensions(raw,m,'map');
  const v=raw.view;if(v&&[v.x,v.y,v.k].every(Number.isFinite)&&Math.abs(v.x)<1e7&&Math.abs(v.y)<1e7)m.view={x:v.x,y:v.y,k:Math.max(.08,Math.min(3,v.k))};return m;
 }
 function validateTemplate(t){
@@ -78,18 +119,19 @@ function validateTemplate(t){
 }
 function validateLibrary(raw){
  raw=Q.unpack(raw);Q.budget(raw||{});
+ if(raw?.maps?.some?.(m=>m?.format==='qisi-map'))unsupportedExtension('整库内部不能使用单图文件封装。');
  if(!raw||raw.format!=='zhijian'||raw.version!==1||!Array.isArray(raw.maps)||!raw.maps.length||raw.maps.length>LIMITS.maps)throw Error('不是受支持的枝间备份（v1）。');
  const maps=raw.maps.map(validateMap);if(new Set(maps.map(m=>m.id)).size!==maps.length)throw Error('导图 ID 重复。');if(maps.reduce((s,m)=>s+Object.keys(m.nodes).length,0)>LIMITS.totalNodes)throw Error('资料库节点总数超过限制。');
  const docs=(Array.isArray(raw.docs)?raw.docs:[]).slice(0,100).map(d=>({id:idOK(d.id)?d.id:uid('doc'),title:String(d.title||'参考资料').slice(0,320),note:String(d.note||'').slice(0,LIMITS.note)}));
- const snapshots=[];for(const s of (Array.isArray(raw.snapshots)?raw.snapshots:[]).slice(-8)){try{snapshots.push({id:idOK(s.id)?s.id:uid('snap'),time:String(s.time||''),reason:String(s.reason||''),map:validateMap(s.map)});}catch(e){if(e?.code==='QISI_UNSUPPORTED_EXTENSION')throw e;}}
+ const snapshots=[];for(const s of (Array.isArray(raw.snapshots)?raw.snapshots:[]).slice(-8)){try{snapshots.push({id:idOK(s.id)?s.id:uid('snap'),time:String(s.time||''),reason:String(s.reason||''),map:validateMap(s.map)});}catch(e){if(e?.code==='QISI_UNSUPPORTED_EXTENSION'||needsLevelFormat(s?.map))throw e;}}
  if(raw.templates!==undefined&&(!Array.isArray(raw.templates)||raw.templates.length>30))throw Error('自定义模板最多 30 个。');
  const templates=(raw.templates||[]).map(validateTemplate);
  if(new Set(templates.map(t=>t.id)).size!==templates.length)throw Error('模板 ID 重复。');
  if(templates.reduce((s,t)=>s+Object.keys(t.map.nodes).length,0)>10000)throw Error('模板总节点数超过 10000。');
- if(raw.minEditor!==undefined){const v=String(raw.minEditor).match(/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/);if(!v)throw Error('最低编辑器版本格式无效。');const parts=v.slice(1).map(Number),supported=[0,17,0],at=parts.findIndex((n,i)=>n!==supported[i]);if(at>=0&&parts[at]>supported[at])throw Error('需要更新版本的枝间编辑器。');}
+ if(raw.minEditor!==undefined){const v=String(raw.minEditor).match(/^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/);if(!v)throw Error('最低编辑器版本格式无效。');const parts=v.slice(1).map(Number),supported=[0,18,0],at=parts.findIndex((n,i)=>n!==supported[i]);if(at>=0&&parts[at]>supported[at])throw Error('需要更新版本的枝间编辑器。');}
  return {format:'zhijian',version:1,minEditor:requiredEditor({maps,templates,snapshots}),libraryId:idOK(raw.libraryId)?raw.libraryId:uid('lib'),activeId:maps.some(m=>m.id===raw.activeId)?raw.activeId:maps[0].id,maps,docs,snapshots,templates,revision:String(raw.revision||''),writer:String(raw.writer||''),updatedAt:String(raw.updatedAt||'')};
 }
-function requiredEditor(lib){let need10=false,need11=false,need14=false,need16=false,need17=false;const shapes=['ellipse','diamond','hexagon'];for(const m of Q.mapList(lib)){if(shapes.includes(m.appearance?.nodeShape)||['longdash','dashdot'].includes(m.appearance?.lineDash))need17=true;if(m.appearance?.layoutMode!==undefined||m.appearance?.pathMode!==undefined||(m.appearance?.fontFamily!==undefined&&m.appearance.fontFamily!=='auto'))need16=true;for(const r of m.relations||[]){const s=r.style||{};if(['longdash','dashdot'].includes(s.dash)||['triangle','diamond'].includes(s.startArrow)||['triangle','diamond'].includes(s.endArrow))need17=true;if(s.labelItalic||s.labelUnderline||!['system','auto','sans','serif','mono',undefined].includes(s.labelFontFamily))need16=true;if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))need14=true;}for(const n of Object.values(m.nodes||{})){if(shapes.includes(n.shape))need17=true;if(n.fontItalic||n.fontUnderline||n.summaryOf||n.summaryOffset||n.table?.theme!==undefined||!['auto','sans','serif','system','mono',undefined].includes(n.fontFamily))need16=true;if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;if(n.textRuns?.length)need16=true;}}return need17?'0.17.0':need16?'0.16.0':need14?'0.14.0':need11?'0.11.0':need10?'0.10.0':'0.8.0';}
+function requiredEditor(lib){if(Q.mapList(lib).some(needsLevelFormat))return LEVEL_EDITOR;let need10=false,need11=false,need14=false,need16=false,need17=false;const shapes=['ellipse','diamond','hexagon'];for(const m of Q.mapList(lib)){if(shapes.includes(m.appearance?.nodeShape)||['longdash','dashdot'].includes(m.appearance?.lineDash))need17=true;if(m.appearance?.layoutMode!==undefined||m.appearance?.pathMode!==undefined||(m.appearance?.fontFamily!==undefined&&m.appearance.fontFamily!=='auto'))need16=true;for(const r of m.relations||[]){const s=r.style||{};if(['longdash','dashdot'].includes(s.dash)||['triangle','diamond'].includes(s.startArrow)||['triangle','diamond'].includes(s.endArrow))need17=true;if(s.labelItalic||s.labelUnderline||!['system','auto','sans','serif','mono',undefined].includes(s.labelFontFamily))need16=true;if(s.labelColor||(!['system','auto',undefined].includes(s.labelFontFamily))||(s.labelFontWeight!==undefined&&s.labelFontWeight!==400))need14=true;}for(const n of Object.values(m.nodes||{})){if(shapes.includes(n.shape))need17=true;if(n.fontItalic||n.fontUnderline||n.summaryOf||n.summaryOffset||n.table?.theme!==undefined||!['auto','sans','serif','system','mono',undefined].includes(n.fontFamily))need16=true;if(n.nodeWidth!==undefined)need11=true;if(!n.title.trim()||n.inlineImages?.length)need10=true;if(n.textRuns?.length)need16=true;}}return need17?'0.17.0':need16?'0.16.0':need14?'0.14.0':need11?'0.11.0':need10?'0.10.0':'0.8.0';}
 function serializeLibrary(lib,space=0){const packed=Q.pack({...lib,minEditor:requiredEditor(lib)}),text=JSON.stringify(packed,null,space);if(new TextEncoder().encode(text).byteLength>LIMITS.file)throw Error('备份超过 24 MB，请拆分资料库。');return text;}
 function addNode(m,parent,title='新节点',index){if(Object.keys(m.nodes).length>=LIMITS.nodes)throw Error('节点数量已达上限。');if(!m.nodes[parent])throw Error('父节点不存在。');if(depthOf(m,parent)>=LIMITS.depth)throw Error('层级已达上限。');const n=node(title);m.nodes[n.id]=n;const p=m.nodes[parent];p.collapsed=false;p.children.splice(index==null?p.children.length:index,0,n.id);return n.id;}
 function removeNode(m,id){if(!m.nodes[id])throw Error('节点不存在。');const p=parentOf(m,id);ensureRoots(m);if(!p&&m.roots.length===1)throw Error('不能删除最后一个主题。');const all=new Set(descendants(m,id));if(p)p.children=p.children.filter(k=>k!==id);else{m.roots=m.roots.filter(k=>k!==id);delete m.rootPositions[id];if(m.rootId===id)m.rootId=m.roots[0];}for(const k of all)delete m.nodes[k];m.relations=m.relations.filter(r=>!all.has(r.from)&&!all.has(r.to));m.title=label(m.nodes[m.rootId],'未命名导图');return p?.id||m.rootId;}
@@ -143,7 +185,7 @@ function exportOPML(m){function line(id){const n=m.nodes[id];return '<outline te
 function wrap(text,maxWidth,measure){const out=[];for(const para of String(text).split('\n')){let row='';for(const word of para.match(/[\u0000-\u007f]+|[^\u0000-\u007f]/g)||['']){for(const ch of word){if(row&&measure(row+ch)>maxWidth){const sp=row.lastIndexOf(' ');if(sp>row.length*.45&&/^[\x00-\x7F]$/.test(ch)){out.push(row.slice(0,sp));row=row.slice(sp+1)+ch;}else{out.push(row);row=ch;}}else row+=ch;}}out.push(row.trimEnd());}return out.length?out:[''];}
 function layoutTree(m,{focusId=null,measure=(s,size)=>[...s].reduce((w,c)=>w+(/[\x00-\x7F]/.test(c)?size*.55:size),0),expandAll=false}={}){
  const appearance=V.normalizeAppearance(m.appearance),vg=appearance.verticalGap,hg=appearance.horizontalGap,rootId=focusId&&m.nodes[focusId]?focusId:m.rootId,boxes={},placed=[],edges=[],colors=['#6489b9','#648f81','#a59065','#9885a3','#7098a4'];
- function box(id,d){if(boxes[id])return boxes[id];const n=m.nodes[id],visual=V.style(m,n,d),size=visual.size,max=Math.max(d===0?250:d===1?182:d===2?256:248,size*7+30),min=d===0?188:d===1?134:d===2?180:100;
+ function box(id,d){if(boxes[id])return boxes[id];const raw=m.nodes[id],visual=V.style(m,raw,d),n=m.levelStyles?{...raw,fontItalic:visual.italic,fontUnderline:visual.underline}:raw,size=visual.size,max=Math.max(d===0?250:d===1?182:d===2?256:248,size*7+30),min=d===0?188:d===1?134:d===2?180:100;
  const mediaWidth=Math.max(0,...(n.images||[]).map(i=>Math.min(i.width,600*i.naturalWidth/i.naturalHeight)+28),...(n.inlineImages||[]).map(i=>Math.min(i.width,600*i.naturalWidth/i.naturalHeight)+30),n.table?Math.max(n.table.width,Q.parseTable(n.table.markdown).head.length*62)+28:0),contentMax=Math.max(n.nodeWidth||max,mediaWidth);
  const lines=wrap(n.title,(n.nodeWidth||contentMax)-30,s=>measure(s,size,d,visual.stack,visual.weight));const inlineTitle=n.inlineImages?.length?I.layout(n,{maxWidth:contentMax-30,minWidth:n.nodeWidth||min,minHeight:d===0?70:d===1?42:40,size,measure:s=>measure(s,size,d,visual.stack,visual.weight)}):null;const titleWidth=inlineTitle?.w||(n.nodeWidth||Math.min(contentMax,Math.max(min,...lines.map(s=>measure(s,size,d,visual.stack,visual.weight)+30)))),titleHeight=inlineTitle?.h||Math.max(d===0?70:d===1?42:40,lines.length*(size+6)+Math.max(18,Math.ceil(size*.75)));const content=(n.images?.length||n.table)?Q.layout(n,{titleWidth,titleHeight,measure:(text,s,weight)=>measure(text,s,d,V.FONTS.sans,weight)}):null,w=content?.w||titleWidth,h=content?.h||titleHeight;const children=(!expandAll&&n.collapsed&&id!==rootId)?[]:n.children;const sizes=children.map(k=>box(k,d+1).span);const gap=d===0?vg+16:vg;const span=Math.max(h,sizes.reduce((a,b)=>a+b,0)+Math.max(0,sizes.length-1)*gap);return boxes[id]={id,w,h,size,lines,span,children,d,gap,shape:visual.shape,...(inlineTitle?{inlineTitle}:{}),...(content?{content}: {})};}
  const rb=box(rootId,0);rb.x=-rb.w/2;rb.y=-rb.h/2;rb.side='right';rb.color=m.nodes[rootId].color||'#6489b9';placed.push(rb);
@@ -159,6 +201,6 @@ function safeUrl(url){try{const u=new URL(url);return ['https:','http:','mailto:
 function inlineMD(s){return Q.escaped(s,inlineRaw,esc);}
 function inlineRaw(s){let t=esc(s).replace(/&lt;br\s*\/?&gt;/gi,'<br>');t=t.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');t=t.replace(/\[([^\]]+)\]\(([^\s)]+)\)/g,(_,label,raw)=>{const decoded=raw.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'");const url=safeUrl(decoded);return url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>':label;});return t;}
 function renderMarkdown(text){let out='',list=false,fence=false,code=[];const lines=String(text||'').replace(/\r/g,'').split('\n');function close(){if(list){out+='</ul>';list=false;}}for(let i=0;i<lines.length;i++){const l=lines[i];if(/^\s*(```|~~~)/.test(l)){close();if(fence){out+='<pre><code>'+esc(code.join('\n'))+'</code></pre>';code=[];}fence=!fence;continue;}if(fence){code.push(l);continue;}let table;try{table=Q.readTable(lines,i);}catch{}if(table){close();out+=Q.htmlTable(table,inlineMD);i=table.end-1;continue;}const h=l.match(/^(#{1,6})\s+(.*)/),b=l.match(/^\s*[-*+]\s+(.*)/);if(h){close();const n=Math.min(4,h[1].length+1);out+='<h'+n+'>'+inlineMD(h[2])+'</h'+n+'>';}else if(b){if(!list){out+='<ul>';list=true;}out+='<li>'+inlineMD(b[1])+'</li>';}else{close();if(l.trim())out+='<p>'+inlineMD(l.replace(/^>\s?/,''))+'</p>';}}close();if(code.length)out+='<pre><code>'+esc(code.join('\n'))+'</code></pre>';return out||'<p class="empty-text">暂无备注</p>';}
-const api={label,assignTitle:I.plainTitle,requiredEditor,LIMITS,serializeLibrary,searchText:Q.searchText,inlineMD,uid,clone,esc,node,newMap,rootIds,isRoot,rootOf,rootPoint,addRoot,detachRoot,setRootPoint,parentOf,descendants,depthOf,validateMap,validateTemplate,validateLibrary,addNode,removeNode,moveNode,applyMoveIntent,previewMove,copySubtree,pasteSubtree,exportMarkdown,importMarkdown,exportOPML,wrap,layout,edgePath,safeUrl,renderMarkdown};
+const api={label,assignTitle:I.plainTitle,requiredEditor,extensionKeys,needsLevelFormat,unwrapMap,fileMap,LEVEL_EDITOR,LIMITS,serializeLibrary,searchText:Q.searchText,inlineMD,uid,clone,esc,node,newMap,rootIds,isRoot,rootOf,rootPoint,addRoot,detachRoot,setRootPoint,parentOf,descendants,depthOf,validateMap,validateTemplate,validateLibrary,addNode,removeNode,moveNode,applyMoveIntent,previewMove,copySubtree,pasteSubtree,exportMarkdown,importMarkdown,exportOPML,wrap,layout,edgePath,safeUrl,renderMarkdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;global.ZCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

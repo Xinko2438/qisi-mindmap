@@ -43,41 +43,27 @@
     var n = m.nodes[id];
     var d = global.ZCore.depthOf(m, id);
     var box = api.state.layout && api.state.layout.byId ? api.state.layout.byId[id] : null;
-    var s = global.ZVisual.style(m, n, d, box && box.color);
-    var resolvedFill = n.fillColor || (s.shape === 'underline' || s.shape === 'none' ? 'transparent' : '#ffffff');
-    var resolvedBorder = n.borderColor || (s.shape === 'none' ? 'transparent' : (d === 0 ? '#d0d0d0' : '#e0e0e0'));
-    var resolvedText = n.textColor || '#333333';
-
     return {
       kind: 'node',
       sourceId: id,
-      style: {
-        fillColor: resolvedFill,
-        borderColor: resolvedBorder,
-        textColor: resolvedText,
-        shape: n.shape || s.shape,
-        fontSize: Number.isFinite(n.fontSize) ? n.fontSize : s.size,
-        fontFamily: n.fontFamily || s.family,
-        fontWeight: Number.isFinite(n.fontWeight) ? n.fontWeight : s.weight,
-        fontItalic: !!n.fontItalic,
-        fontUnderline: !!n.fontUnderline
-      }
+      style: global.ZVisual.nodeStyleValues(m,n,d,box && box.color)
     };
   }
 
-  function applySampleToNode(node, sampleStyle) {
+  function applySampleToNode(m,node,sampleStyle) {
     if (!node || !sampleStyle) return;
-    node.fillColor = sampleStyle.fillColor;
-    node.borderColor = sampleStyle.borderColor;
-    node.textColor = sampleStyle.textColor;
-    node.shape = sampleStyle.shape;
-    node.fontSize = sampleStyle.fontSize;
-    node.fontFamily = sampleStyle.fontFamily;
-    node.fontWeight = sampleStyle.fontWeight;
-    if (sampleStyle.fontItalic) node.fontItalic = true;
-    else delete node.fontItalic;
-    if (sampleStyle.fontUnderline) node.fontUnderline = true;
-    else delete node.fontUnderline;
+    var box = api.state.layout?.byId[node.id];
+    var depth = global.ZCore.depthOf(m,node.id);
+    var current = global.ZVisual.nodeStyleValues(m,node,depth,box?.color);
+    var inherited = global.ZVisual.nodeStyleValues(m,{id:node.id},depth,box?.color);
+    // A brush copies the visible appearance. Leave matching inherited values
+    // sparse, including false and normal weight. Keep existing equal overrides.
+    for (var key of Object.keys(sampleStyle)) {
+      var desired = sampleStyle[key];
+      if (desired === current[key]) continue;
+      if (desired === inherited[key]) delete node[key];
+      else node[key] = desired;
+    }
 
     if (node.textRuns && node.textRuns.length) {
       var cleaned = [];
@@ -102,7 +88,7 @@
     return api.commit(function (m) {
       for (var i = 0; i < targetIds.length; i++) {
         if (m.nodes[targetIds[i]]) {
-          applySampleToNode(m.nodes[targetIds[i]], sample.style);
+          applySampleToNode(m, m.nodes[targetIds[i]], sample.style);
         }
       }
     }, '格式刷应用样式');

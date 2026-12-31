@@ -69,7 +69,10 @@ try {
   await p.locator('#qisi-extra-commands button').filter({hasText:'完整'}).first().click();
   await canvas.press('B');
   await p.locator('[data-inspector-tab="diagram"]').click();
-  await p.locator('[data-picker-field="map:layout"]').click();
+  const trigger=p.locator('[data-picker-field="map:layout"]');
+  const fold=trigger.locator('xpath=ancestor::details[not(@open)][1]/summary');
+  if(await fold.count())await fold.click();
+  await trigger.click();
   for (const k of ['directory-right','directory-left','timeline-h','timeline-v','fishbone-left']) {
     await p.locator('.visual-choice[data-choice-field="map:layout"][data-choice-value="'+k+'"]').waitFor();
   }

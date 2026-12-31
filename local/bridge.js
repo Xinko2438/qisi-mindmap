@@ -15,13 +15,29 @@ const state = document.getElementById('qisi-disk-state');
 const initialPayload = JSON.parse(state.textContent);
 state.remove();
 document.currentScript.remove();
-const QISI_KEY = 'zhijian:v1:' + JSON.parse(initialPayload.libraryText).libraryId;
+const libraryId = JSON.parse(initialPayload.libraryText).libraryId;
+const QISI_KEY = 'zhijian:v1:' + libraryId;
 const QISI_PREV_KEY = QISI_KEY + ':previous';
 const mem = new Map([[QISI_KEY, initialPayload.libraryText]]);
 const {getItem:origGet,setItem:origSet,removeItem:origRemove} = Storage.prototype;
+// Reopening a recovered copy in this tab must not navigate a peer to it.
+// Remember only a live map ID, never content or a writer's disk revision.
+const tabKey=QISI_KEY+':active-tab';
+let tabId;
+try {
+  tabId=sessionStorage.getItem(tabKey);
+  if(tabId) {
+    const view=JSON.parse(initialPayload.libraryText);
+    if(view.maps.some(m=>m.id===tabId)) {
+      view.activeId=tabId;
+      mem.set(QISI_KEY,JSON.stringify(view));
+    }
+  }
+} catch { /* Tab storage is optional. */ }
 
 const prefix = QISI_KEY + ':draft:v1:';
 const ownKey = prefix + crypto.randomUUID();
+const unsafeHistory = new Map();
 const byId = id => document.getElementById(id);
 let api, inline, tables, pillEl, draftsButton;
 let knownDiskVersion = initialPayload.diskVersion;
@@ -32,6 +48,7 @@ let generation = 0, reloading = false, retryRequested = false;
 let journal = null, durable = true, unavailable = false, sequence = 0;
 let pendingWrite = Promise.resolve(), useDatabase = false;
 let restored = null;
+let emergency = null;
 
 // Small entries survive even synchronous close. Large/image-heavy ones use a strict
 // IndexedDB transaction; do not permit an intentional reload before it commits.
@@ -55,7 +72,7 @@ async function transaction(mode, run) {
 
 function persist(next) {
   if (!unavailable && journal?.text === next?.text && journal?.extras === next?.extras &&
-      journal?.against === next?.against) return;
+      journal?.against === next?.against && journal?.request === next?.request) return;
   const seq = ++sequence;
   journal = next && {...next, key:ownKey, seq, at:Date.now()};
   durable = false;
@@ -77,13 +94,18 @@ function persist(next) {
       try { origRemove.call(localStorage, ownKey); } catch {}
       if (seq === sequence) durable = true;
     } catch {
-      if (seq === sequence) unavailable = !!row;
+      if (seq === sequence) {
+        unavailable = !!row;
+        // A failed cleanup cannot make already confirmed disk data unsafe.
+        durable = !row;
+        if (!row)try{origRemove.call(localStorage,ownKey);}catch{}
+      }
     }
     paint();
   });
 }
 
-async function recoverable(baseText, verified = true) {
+async function recoverable(baseText, verified = true, diskVersion) {
   const all = new Map();
   try {
     for (const key of Object.keys(localStorage)) {
@@ -101,12 +123,18 @@ async function recoverable(baseText, verified = true) {
   const rows = [];
   for (const row of all.values()) {
     try {
+      if (row.v2) {
+        const candidate=await inspectDraft(row,base,diskVersion);
+        if(candidate)rows.push(candidate);
+        continue;
+      }
       // Legacy entries included the active map even for just a camera move.
       // Only compare maps this window protected, not the rest of an old library.
       const receiptKey = QISI_KEY + ':matched:' + row.key.slice(prefix.length);
       const receipt = row.at + '/' + row.seq;
       try { if (origGet.call(localStorage,receiptKey) === receipt) continue; } catch {}
       const snapshot = unpack(row.text);
+      if (snapshot.libraryId!==libraryId) throw Error('wrong library');
       const candidates = snapshot.maps.filter(m => row.ids.includes(m.id));
       const maps = changedMaps({maps:candidates},base);
       const shared = (row.shared || ['templates','docs','snapshots']).filter(k =>
@@ -120,7 +148,7 @@ async function recoverable(baseText, verified = true) {
       }
     } catch {
       // Never discard a damaged or newer-format record on a failed comparison.
-      rows.push({...row,unreadable:true});
+      rows.push({key:row.key,seq:row.seq,at:row.at,text:row.text,unreadable:true});
     }
   }
   return rows.sort((a,b) => b.at-a.at);
@@ -141,7 +169,7 @@ function changedMaps(lib, base) {
 
 // Keep recoverable whole-library operations, but never call a switch of
 // active tab, a viewport, a timestamp or a transport revision a content edit.
-const sharedFields = {docs:'参考资料',templates:'模板',snapshots:'历史快照',order:'图库顺序或移除的导图'};
+const sharedFields = {docs:'参考资料',templates:'模板',snapshots:'历史快照',order:'图库顺序或移除的导图',mapOrder:'图库顺序'};
 function sharedValue(lib,key) {
   if (key === 'order') return lib.maps.map(m => m.id);
   if (key === 'snapshots') return (lib.snapshots || []).filter(s => s.reason === '手动快照');
@@ -149,7 +177,7 @@ function sharedValue(lib,key) {
 }
 function draftChanges(snapshot,base) {
   const ids = changedMaps(snapshot,base).map(m => m.id);
-  const shared = Object.keys(sharedFields).filter(k => {
+  const shared = ['docs','templates','snapshots','order'].filter(k => {
     if (k !== 'order') return !equal(sharedValue(snapshot,k),sharedValue(base,k));
     const old = new Set(base.maps.map(m => m.id));
     return !equal(sharedValue(snapshot,k).filter(id => old.has(id)),sharedValue(base,k));
@@ -166,21 +194,33 @@ function busy() {
 }
 function dirty() {
   // capture() includes the live editor and undo state, even before autosave.
-  return !!(journal || unavailable || busy());
+  return !!(journal || unavailable || busy() || sync?.pending || unsafeHistory.size);
 }
 
 // Snapshot the live model, including content that has not reached the engine's
 // 350 ms save timer. Never commit/blur a field merely to read a draft.
 function capture() {
   if (!api || api.state.loading || reloading) return;
+  if(sync && (api.state.dirty || editing() || busy()))sync.cancelCheck();
+  let live;
   try {
     const lib = api.getLibrary();
+    if(tabId!==lib.activeId) {
+      tabId=lib.activeId;
+      try { sessionStorage.setItem(tabKey,tabId); } catch {}
+    }
     let text = mem.get(QISI_KEY);
     const extras = tables?.size ? JSON.stringify([...tables]) : '';
     const edit = api.state.editing;
     const label = byId('relation-label-editor');
     if (api.state.dirty || edit || !label.hidden) {
-      const copy = edit || !label.hidden ? ZCore.clone(lib) : lib;
+      // When the title is the only outstanding change, journal a complete
+      // copy of that map, with its own images, on every input. Fall back to
+      // the full recovery record for pending writes and mixed operations.
+      const single = edit && label.hidden && !extras && sync?.canProtectOne(lib);
+      const copy = single ? {...lib,maps:[ZCore.clone(lib.maps.find(m=>m.id===lib.activeId))],
+        docs:[],templates:[],snapshots:[]} : edit || !label.hidden ? ZCore.clone(lib) : lib;
+      live=copy;
       const m = copy.maps.find(item => item.id === copy.activeId);
       if (edit) {
         const node = m.nodes[edit.id], model = inline.read();
@@ -196,8 +236,20 @@ function capture() {
         if (relation) relation.label = label.value;
       }
       text = ZCore.serializeLibrary(copy);
+      if(single) {
+        sync.protectOne(text,m.id);
+        emergency=null;
+        paint();
+        return;
+      }
     }
     if (!text) throw Error('missing draft');
+    if (sync) {
+      sync.protect(text,extras);
+      emergency=null;
+      paint();
+      return;
+    }
     const needsCopy = extras || text !== localConfirmed || inFlight || latestPending || uncertain;
     const against = knownDiskVersion + ':' + generation;
     if (!needsCopy) persist(null);
@@ -216,6 +268,11 @@ function capture() {
     }
     paint();
   } catch {
+    // Even a malformed in-progress field or oversized library must have a
+    // way out. Do not label unvalidated contents as an importable backup.
+    if(sync)emergency={library:live || api.getLibrary(),tables:[...(tables||[])],
+      title:api.state.editing?byId('inline-editor').textContent:undefined,
+      relation:byId('relation-label-editor')?.hidden?undefined:byId('relation-label-editor')?.value};
     unavailable = true;
     durable = false;
     paint();
@@ -227,7 +284,7 @@ function paint() {
   if (!pillEl) return;
   // A remote read never implies a local write. Do not flash a second
   // message for fast saves. Keep draft/error signals and expose busy state.
-  const writing=!!(inFlight || latestPending);
+  const writing=!!(inFlight || latestPending || sync?.saving);
   const waiting=writing && !flushError && !diskOutdated && !unavailable && !disconnected;
   const busyValue=String(waiting);
   if(pillEl.getAttribute('aria-busy')!==busyValue)pillEl.setAttribute('aria-busy',busyValue);
@@ -242,12 +299,15 @@ function paint() {
     if (pillEl.textContent !== text) pillEl.textContent = text;
     if(pillEl.title!==hint)pillEl.title=hint;
   };
-  if (unavailable) return notice('草稿保护失败 · 请勿关闭','error','存储不可用或容量不足，请先下载备份');
+  if (unavailable || unsafeHistory.size) return notice(sync || unsafeHistory.size?'草稿保护失败 · 点击备份':'草稿保护失败 · 请勿关闭','error','请勿关闭。存储不可用或容量不足，请先下载备份');
+  if (sync?.conflict) return notice(sync.conflict+' · 查看差异','conflict','冲突部分暂停写入。可对比草稿、下载备份或保留草稿后重新载入。');
+  if (sync && (disconnected || flushError)) return notice(sync.error || '连接中断 · 自动重试','error',
+    (durable && journal?'本机已有草稿。':'尚未确认写入。')+'点击查看或下载备份。');
   if (diskOutdated) return notice(dirty() ? '硬盘有新版 · 本地有未存改动' : '硬盘有新版 · Ctrl+R 刷新','conflict','已暂停写入。点击加载磁盘版，未保存的编辑可从草稿恢复为副本');
   if (disconnected && !flushError) return notice(dirty()?'已断开 · 本机草稿':'连接中断 · 正在重连','error','请确认栖思正在运行，重新连接后自动核对');
   if (flushError) return notice('落盘待重试 · 点击重试','error','尚未确认写入硬盘，点击重试');
   if (waiting && slowWrite) return notice('正在落盘…','saving','等待硬盘确认');
-  if (waiting && pillEl.textContent && !pillEl.classList.contains('is-error')) {
+  if (!sync && waiting && pillEl.textContent && !pillEl.classList.contains('is-error')) {
     pillEl.title='正在保存，等待硬盘确认';
     return;
   }
@@ -315,17 +375,20 @@ function adoptExtra(extra,base,remote) {
   if (!api.state.editing) api.renderAll();
 }
 
+const checkedLibraries=[];
 function acknowledge(version, text) {
   generation++;
   knownDiskVersion = version;
   confirmed = localConfirmed = text;
+  for(let i=checkedLibraries.length-1;i>=0;i--)
+    if(checkedLibraries[i].text!==text && checkedLibraries[i].text!==mem.get(QISI_KEY))checkedLibraries.splice(i,1);
   uncertain = null;
   flushError = false;
   if (draftsButton && !draftsButton.hidden) refreshDrafts();
   if (restored && restored.ids.every(id => JSON.parse(text).maps.some(m => m.id === id))) {
     const row = restored.row;
     restored = null;
-    if (!row.extras && !row.shared.length) forget(row).catch(() => {});
+    if (!row.extras && !row.shared.length && !row.removed?.length && !row.replace) forget(row).catch(() => {});
   }
 }
 
@@ -337,6 +400,45 @@ function choice(base,local,remote) {
   throw Error('concurrent change');
 }
 function union(...rows) { return new Set(rows.flatMap(x=>Object.keys(x))); }
+// Insertions keep their anchor in the original sequence. A history step may
+// also remove our own child while the other window inserts a sibling. Never
+// guess at a concurrent move, competing insertion of one ID or reordered list.
+function mergeChildren(base,local,remote) {
+  const old=new Set(base);
+  const added=new Set();
+  const gaps=new Map();
+  for (const list of [remote,local]) {
+    let pos=-1;
+    for (const id of list) {
+      if (old.has(id)) {
+        const i=base.indexOf(id);
+        if (i<=pos) throw Error('concurrent order');
+        pos=i;
+      } else {
+        if (added.has(id)) throw Error('ambiguous insertion');
+        added.add(id);
+        if (!gaps.has(pos)) gaps.set(pos,[]);
+        gaps.get(pos).push(id);
+      }
+    }
+  }
+  const a=new Set(local),b=new Set(remote);
+  const out=[...(gaps.get(-1)||[])];
+  base.forEach((id,i)=>{
+    if (a.has(id) && b.has(id)) out.push(id);
+    out.push(...(gaps.get(i)||[]));
+  });
+  return out;
+}
+function mergeNode(base,local,remote) {
+  try { return choice(base,local,remote); }
+  catch (error) {
+    if (!base || !local || !remote) throw error;
+    const {children:l,...left}=local,{children:r,...right}=remote;
+    if (!equal(left,right)) throw error;
+    return {...left,children:mergeChildren(base.children,l,r)};
+  }
+}
 function mergeMap(base,local,remote) {
   if (!base || !local || !remote) {
     const content=m=>m && mapContent(m);
@@ -349,7 +451,7 @@ function mergeMap(base,local,remote) {
     if (k==='nodes') {
       const nodes=Object.create(null);
       for (const id of union(base.nodes,local.nodes,remote.nodes)) {
-        const n=choice(base.nodes[id],local.nodes[id],remote.nodes[id]);
+        const n=mergeNode(base.nodes[id],local.nodes[id],remote.nodes[id]);
         if(n) nodes[id]=n;
       }
       out.nodes=nodes;
@@ -398,30 +500,627 @@ function integrate(base,remote) {
   const saved=mergeLibrary(base,unpack(mem.get(QISI_KEY)),remote);
   const pending=latestPending && ZCore.serializeLibrary(mergeLibrary(base,unpack(latestPending),remote));
   const text=ZCore.serializeLibrary(saved);
-  // Undo snapshots contain whole maps. Rebase them too, or an ordinary undo
-  // would silently revert someone else's edit. Stop at the first unsafe entry.
-  const histories=new Map();
+  const histories=new Map(api.state.histories),barriers=[];
   for (const [id,h] of api.state.histories) {
-    const before=base.maps.find(m=>m.id===id), after=remote.maps.find(m=>m.id===id);
-    if (!after) continue;
-    if (!before || equal(mapContent(before),mapContent(after))) { histories.set(id,h);continue; }
-    function rebase(stack) {
-      const safe=[];
-      for(const entry of [...stack].reverse()) {
-        try {
-          const map=mergeMap(before,entry.map,after);
-          ZCore.validateLibrary({...next,maps:next.maps.map(m=>m.id===id?map:m)});
-          safe.unshift({...entry,map:ZCore.clone(map)});
-        } catch { break; }
-      }
-      return safe;
-    }
-    histories.set(id,{undo:rebase(h.undo),redo:rebase(h.redo),group:null,at:0});
+    const before=live.maps.find(m=>m.id===id), after=next.maps.find(m=>m.id===id);
+    if(before && !sameMap(before,after))histories.set(id,relocate(h,before,after,(...args)=>barriers.push(args)));
   }
   api.syncLibrary(next,histories);
   mem.set(QISI_KEY,text);
   latestPending=pending;
+  for(const args of barriers)preserveStep(...args);
 }
+// On the full host, only this coordinator advances the confirmed baseline.
+// The editor's storage slot is the newest *finished* edit. Live IME text goes
+// only to the recovery journal. A pending op is immutable across all retries.
+const documents=window.__qisiHostV2?.documents;
+const sync=documents ? createDocumentSync() : null;
+const fields=['docs','templates','snapshots'];
+const indexMaps=lib=>new Map(lib.maps.map(m=>[m.id,m]));
+const orderOf=lib=>lib.maps.map(m=>m.id);
+const sameMap=(a,b)=>equal(a && mapContent(a),b && mapContent(b));
+function checked(text) {
+  const validate=ZCore.validateLibrary, cached=checkedLibraries.find(row=>row.text===text&&row.validate===validate);
+  if(cached)return cached.library;
+  const lib=validate(JSON.parse(text));
+  // Rejected drafts must never become trusted just because they are viewed again.
+  if (lib.libraryId!==libraryId) throw Error('wrong library');
+  checkedLibraries.unshift({text,validate,library:lib});
+  if(checkedLibraries.length>5)checkedLibraries.pop();
+  return lib;
+}
+function bounded(promise,ms=15000) {
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('host timeout')),ms);});
+  return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer));
+}
+async function readDocuments() {
+  const data=await bounded(documents.read());
+  if (!data.diskVersion || !data.libraryId || checked(data.libraryText).libraryId!==data.libraryId) throw Error('invalid library');
+  return data;
+}
+function differences(lib,base) {
+  const ids=changedMaps(lib,base).map(m=>m.id);
+  const shared=fields.filter(k=>!equal(lib[k],base[k]));
+  if (!equal(orderOf(lib),orderOf(base))) shared.push('mapOrder');
+  return {ids,shared};
+}
+function matchingReceipt(result,opId) {
+  return result?.opId===opId && !!result.diskVersion && ['applied','duplicate'].includes(result.status);
+}
+
+// On reopen the disk may already include other people's edits. An acknowledged
+// request is not a draft; only the user's subsequent changes against it are.
+async function inspectDraft(row,base,diskVersion) {
+  const snapshot=checked(row.text);
+  let {ids,shared}=row;
+  let waiting=false,applied,unconfirmed=false;
+  if(row.request) {
+    const {opId,libraryText}=row.request;
+    let receipt;
+    const key=QISI_KEY+':matched:'+row.key.slice(prefix.length);
+    const token=row.at+'/'+row.seq+'/'+opId;
+    let verified=false;
+    try {verified=origGet.call(localStorage,key)===token;} catch {}
+    try { if(!verified && documents)receipt=await bounded(documents.receipt(opId),3000); } catch {}
+    if(verified || matchingReceipt(receipt,opId)) {
+      if(!verified)try{origSet.call(localStorage,key,token);}catch{}
+      applied=checked(libraryText);
+      const delta=differences(snapshot,applied);
+      ids=delta.ids;
+      shared=delta.shared;
+    } else {
+      // A fresh read still at the exact pre-write version plus an explicit
+      // unknown receipt permits an independent copy only. Never replay a
+      // deletion, restore, or ambiguous operation on a changed base.
+      unconfirmed=receipt?.status==='unknown' && receipt.opId===opId &&
+        diskVersion && row.request.baseVersion===diskVersion &&
+        row.request.mode==='edit' && !row.request.deleteIds.length;
+      waiting=!unconfirmed;
+    }
+  }
+  const disk=indexMaps(base);
+  const previous=applied && indexMaps(applied);
+  const maps=snapshot.maps.filter(m=>ids.includes(m.id)).map(m=>{
+    if(!previous?.has(m.id) || !disk.has(m.id))return m;
+    // Reopen after an unacknowledged edit + undo: retain independent newer
+    // work in the proposed copy. A collision leaves the raw draft intact.
+    try {return validMerge(previous.get(m.id),m,disk.get(m.id));} catch {return m;}
+  }).filter(m=>waiting || row.history || !sameMap(m,disk.get(m.id)));
+  const removed=(row.removed||[]).filter(id=>waiting || disk.has(id));
+  // Automatic before-images are not independent, user-authored drafts.
+  // Retain manual snapshots, deletions and shared data until explicitly resolved.
+  shared=shared.filter(k=>waiting || (k==='mapOrder' ? !equal(orderOf(snapshot),orderOf(base)) :
+    !equal(sharedValue(snapshot,k),sharedValue(base,k))));
+  if (!waiting && !maps.length && !removed.length && !shared.length && !row.extras) return null;
+  return {...row,maps,ids:maps.map(m=>m.id),shared,removed,waiting,unconfirmed};
+}
+
+function combineSnapshots(base,local,remote) {
+  const old=new Map(base.map(s=>[s.id,s])),all=new Map(remote.map(s=>[s.id,s]));
+  for(const item of local) {
+    if (equal(old.get(item.id),item)) continue;
+    if (all.has(item.id) && !equal(all.get(item.id),item)) throw Error('snapshot collision');
+    all.set(item.id,item);
+  }
+  return [...all.values()].slice(-8);
+}
+function validMerge(before,local,remote) {
+  const map=mergeMap(before,local,remote);
+  if (!map) return;
+  const valid=ZCore.validateMap(map);
+  if (!sameMap(valid,map)) throw Error('invalid merged tree');
+  return valid;
+}
+
+// Rebase each inverse against the immediately following version. A barrier
+// stays in the stack, together with earlier steps. Never pop through it.
+function relocate(history,oldMap,nextMap,onBarrier) {
+  const stack=(entries,redo)=>{
+    const result=entries.slice();
+    let old=oldMap,current=nextMap;
+    for(let i=entries.length-1;i>=0;i--) {
+      const step=entries[i];
+      if(step.blocked)break;
+      try {
+        const target=validMerge(old,step.map,current);
+        if(!target || (!sameMap(old,step.map) && sameMap(target,current)))throw Error('overlap');
+        result[i]={...step,map:target};
+        old=step.map;
+        current=target;
+      } catch {
+        result[i]={...step,blocked:true};
+        onBarrier(step,redo);
+        break;
+      }
+    }
+    return result;
+  };
+  return {undo:stack(history.undo,false),redo:stack(history.redo,true),group:null,at:0};
+}
+
+function explainHistory(redo) {
+  api.toast((redo?'重做':'撤销')+'可能影响另一端的改动或超出图库容量，已暂停。可查看差异或恢复为副本。',true,
+    {label:'查看差异',fn:showDrafts});
+}
+function preserveStep(step,redo) {
+  const lib=api.getLibrary(),map=step.map;
+  // One self-contained map, independent of the current library capacity.
+  const row={key:prefix+crypto.randomUUID(),v2:true,seq:1,at:Date.now(),ids:[map.id],shared:[],
+    history:(redo?'重做':'撤销')+'「'+step.label+'」的目标版本',
+    text:ZCore.serializeLibrary({...lib,activeId:map.id,maps:[map],snapshots:[],templates:[],docs:[]})};
+  try { origSet.call(localStorage,row.key,JSON.stringify(row)); }
+  catch {
+    unsafeHistory.set(row.key,row);
+    transaction('readwrite',store=>store.put(row)).then(()=>{
+      unsafeHistory.delete(row.key);
+      refreshDrafts();paint();
+    }).catch(()=>paint());
+  }
+  explainHistory(redo);
+}
+function allowHistory(step,redo) {
+  if(step.blocked){explainHistory(redo);return false;}
+  const lib=api.getLibrary();
+  try {
+    const next={...lib,maps:lib.maps.map(m=>m.id===step.map.id?step.map:m)};
+    ZCore.serializeLibrary(ZCore.validateLibrary(next));
+    return true;
+  } catch {
+    step.blocked=true;
+    preserveStep(step,redo);
+    refreshDrafts();
+    return false;
+  }
+}
+
+function createDocumentSync() {
+  const transmissions=new WeakMap();
+  let clean;
+  function canProtectOne(lib) {
+    return clean && clean.lib===lib && clean.version===confirmed && clean.text===mem.get(QISI_KEY) &&
+      !api.state.dirty && !pending && !queued && !rejected && !conflict() && !replace && !deleted.size &&
+      (!journal || journal.inlineId===lib.activeId);
+  }
+  function protectOne(text,id) {
+    const against=knownDiskVersion+':'+generation;
+    if(journal?.text===text && journal.against===against && !unavailable)return;
+    const map=checked(text).maps[0];
+    persist(sameMap(map,clean.maps.get(id)) ? null :
+      {v2:true,text,ids:[id],shared:[],removed:[],inlineId:id,against,extras:'',request:null});
+  }
+  let pending=null,running=false,queued=false,reading=false,subscribed=false;
+  let lastRejected=null,ambiguousReply=null;
+  let retryTimer,unsubscribe,composing=false,replace=false,replaceConflict=false;
+  let rejected=false,delay=350,problem='',paused=false;
+  const deleted=new Set(), blocked=new Set(),sharedBlocked=new Set();
+  const conflict=()=>replaceConflict?'整库恢复遇到新版':blocked.size || sharedBlocked.size ?
+    [blocked.size?blocked.size+' 张图':'',sharedBlocked.size?'共享资料':''].filter(Boolean).join('和')+'有冲突':'';
+  function protect(text,extras) {
+    if(!extras && !journal && !unavailable && text===mem.get(QISI_KEY) && canProtectOne(api.getLibrary()))return;
+    clean=null;
+    const against=knownDiskVersion+':'+generation;
+    if(!unavailable && journal?.text===text && journal.extras===extras &&
+      journal.against===against && journal.request===pending)return;
+    const snapshot=checked(text);
+    const baseline=checked(confirmed);
+    const {ids,shared}=differences(snapshot,baseline);
+    if(pending) {
+      const later=differences(snapshot,checked(pending.libraryText));
+      for(const id of later.ids)if(!ids.includes(id))ids.push(id);
+      for(const field of later.shared)if(!shared.includes(field))shared.push(field);
+    }
+    const removed=[...deleted];
+    const needs=pending || ids.length || shared.length || extras || removed.length || replace;
+    if(!needs && text===mem.get(QISI_KEY) && !api.state.dirty)
+      clean={lib:api.getLibrary(),version:confirmed,text,maps:indexMaps(baseline)};
+    persist(needs?{v2:true,text,extras,against,ids,shared,removed,request:pending,replace}:null);
+  }
+
+  function integrateRemote(data) {
+    const base=checked(confirmed), remote=checked(data.libraryText);
+    // Never rebase an explicit full replacement onto a newer library.
+    if(replace) { replaceConflict=true;return; }
+    const local=api.getLibrary();
+    const b=indexMaps(base),l=indexMaps(local),r=indexMaps(remote);
+    const histories=new Map(api.state.histories), barriers=[];
+    const collisions=new Set(),sharedCollisions=new Set();
+    const merged=new Map();
+    for(const id of new Set([...r.keys(),...l.keys(),...b.keys()])) {
+      const before=b.get(id),mine=l.get(id),theirs=r.get(id);
+      let result;
+      if(!mine && !deleted.has(id)) result=theirs;
+      else if(sameMap(mine,theirs)) result=mine;
+      else {
+        try {
+          if(blocked.has(id))throw Error('unresolved map');
+          result=validMerge(before,mine,theirs);
+        } catch {
+          collisions.add(id);
+          result=mine;
+        }
+      }
+      if(result) {
+        if(mine)result={...result,view:{...mine.view}};
+        merged.set(id,result);
+      }
+      const h=histories.get(id);
+      if(h && mine && !sameMap(mine,result)) {
+        histories.set(id,relocate(h,mine,result,(step,redo)=>barriers.push([step,redo])));
+      }
+    }
+    const existing=lib=>orderOf(lib).filter(id=>b.has(id) && l.has(id) && r.has(id) && merged.has(id));
+    let order;
+    try {
+      if(sharedBlocked.has('mapOrder') && !equal(existing(local),existing(remote)))throw Error('order');
+      const ids=choice(existing(base),existing(local),existing(remote));
+      order=equal(ids,existing(remote))?orderOf(remote):orderOf(local);
+    } catch { sharedCollisions.add('mapOrder');order=orderOf(local); }
+    const maps=[...new Set([...order,...merged.keys()])].map(id=>merged.get(id)).filter(Boolean);
+    const next={...local,maps,activeId:merged.has(local.activeId)?local.activeId:remote.activeId};
+    for(const key of fields) {
+      try {
+        if(sharedBlocked.has(key) && !equal(local[key],remote[key]))throw Error('shared');
+        next[key]=key==='snapshots'?combineSnapshots(base[key],local[key],remote[key]):
+          choice(base[key],local[key],remote[key]);
+      } catch {sharedCollisions.add(key);next[key]=local[key];}
+    }
+    const valid=ZCore.validateLibrary(next);
+    const text=ZCore.serializeLibrary(valid);
+    if(!equal(valid.maps.map(mapContent),maps.map(mapContent)))throw Error('incompatible merge');
+    api.syncLibrary(valid,histories);
+    mem.set(QISI_KEY,text);
+    blocked.clear();sharedBlocked.clear();
+    collisions.forEach(id=>blocked.add(id));
+    sharedCollisions.forEach(k=>sharedBlocked.add(k));
+    for(const id of deleted)if(!r.has(id))deleted.delete(id);
+    knownDiskVersion=data.diskVersion;
+    confirmed=data.libraryText;
+    generation++;
+    for(const args of barriers)preserveStep(...args);
+  }
+  function request() {
+    const base=checked(confirmed),local=checked(mem.get(QISI_KEY));
+    const before=indexMaps(base),mine=indexMaps(local);
+    const out={...base,revision:local.revision,writer:local.writer,updatedAt:local.updatedAt};
+    const rows=indexMaps(base);
+    // Missing maps never grant permission to delete. In particular, keep the
+    // on-disk originals of conflicted maps even in the full serialized body.
+    const deleteIds=[...deleted].filter(id=>before.has(id) && !mine.has(id) && !blocked.has(id));
+    for(const id of deleteIds)rows.delete(id);
+    for(const m of local.maps) {
+      if(blocked.has(m.id))continue;
+      const original=before.get(m.id);
+      if(!sameMap(m,original))rows.set(m.id,{...m,view:original?.view || {x:0,y:0,k:1}});
+    }
+    const incomplete=base.maps.some(m=>!mine.has(m.id) && !deleted.has(m.id));
+    const order=sharedBlocked.has('mapOrder') || blocked.size || incomplete?[]:orderOf(local);
+    out.maps=[...new Set([...order,...rows.keys()])].map(id=>rows.get(id)).filter(Boolean);
+    if(!rows.has(out.activeId))out.activeId=out.maps[0]?.id;
+    for(const k of fields)if(!sharedBlocked.has(k))out[k]=local[k];
+    if(blocked.size && !sharedBlocked.has('snapshots')) {
+      const safe=local.snapshots.filter(s=>!blocked.has(s.map.id));
+      out.snapshots=combineSnapshots(base.snapshots,safe,base.snapshots);
+    }
+    const target=replace?local:out;
+    const {ids:putIds,shared}=replace
+      ? {ids:orderOf(target),shared:[...fields,'mapOrder']}
+      : differences(target,base);
+    if(!replace && !putIds.length && !deleteIds.length && !shared.length)return null;
+    const valid=ZCore.validateLibrary(target);
+    if(valid.libraryId!==libraryId)throw Error('wrong library');
+    const libraryText=ZCore.serializeLibrary(valid);
+    if(lastRejected?.baseVersion===knownDiskVersion && lastRejected.libraryText===libraryText)return lastRejected;
+    const op=Object.freeze({libraryId:base.libraryId,opId:crypto.randomUUID(),baseVersion:knownDiskVersion,
+      libraryText,putIds:Object.freeze(putIds),deleteIds:Object.freeze(deleteIds),
+      shared:Object.freeze(shared),mode:replace?'replace':'edit'});
+    // Retain the full local baseline for rebase, undo and recovery. Build
+    // the exact wire payload once so a lost reply can be retried verbatim.
+    if(documents.scopedSnapshots && !replace && !deleteIds.length && putIds.length &&
+        shared.every(k=>k==='snapshots') && putIds.every(id=>before.has(id))) {
+      const {format,version,libraryId,revision,writer,updatedAt}=target;
+      const part={format,version,libraryId,revision,writer,updatedAt,activeId:putIds[0],
+        maps:target.maps.filter(m=>putIds.includes(m.id))};
+      const wire={...op};
+      if(shared.includes('snapshots')) {
+        const old=new Map(base.snapshots.map(s=>[s.id,s]));
+        part.snapshots=target.snapshots.filter(s=>!equal(old.get(s.id),s));
+        if(part.snapshots.length!==target.snapshots.length)
+          wire.snapshotOrder=target.snapshots.map(s=>s.id);
+      }
+      wire.libraryText=ZCore.serializeLibrary(part);
+      transmissions.set(op,Object.freeze(wire));
+    }
+    return op;
+  }
+
+  function invalidate() {
+    versionCheckController?.abort();
+    reading=true;
+    schedule();
+  }
+  function schedule(ms=0) {
+    clearTimeout(retryTimer);
+    if(!paused && !reloading && !replaceConflict)retryTimer=setTimeout(pump,ms);
+  }
+  function canAdopt(data) {
+    if(occupied(true) || api.state.dirty || composing)return false;
+    const edit=api.state.editing;
+    if(!edit)return true;
+    const id=api.getLibrary().activeId;
+    const node=text=>checked(text).maps.find(m=>m.id===id)?.nodes[edit.id];
+    return equal(node(confirmed),node(data.libraryText));
+  }
+  let versionCheckController=null;
+  // A retry may hit a newer version while the original receipt is still
+  // unavailable. Applying that version against the pre-send base can mistake
+  // an undo for "unchanged" and resurrect the first write. If the two possible
+  // bases lead to different results, keep both request and draft until proof.
+  function needsReceipt(op,data) {
+    const base=checked(confirmed),sent=checked(op.libraryText);
+    const live=api.getLibrary(),disk=checked(data.libraryText);
+    if(op.mode==='replace')return true;
+    const b=indexMaps(base),s=indexMaps(sent),l=indexMaps(live),r=indexMaps(disk);
+    for(const id of [...op.putIds,...op.deleteIds]) {
+      if(sameMap(s.get(id),l.get(id)) || sameMap(b.get(id),r.get(id)))continue;
+      let original;
+      try { original=validMerge(b.get(id),l.get(id),r.get(id)); }
+      catch {continue;} // A normal edit collision already protects the local map.
+      try {
+        if(!sameMap(original,validMerge(s.get(id),l.get(id),r.get(id))))return true;
+      } catch {return true;}
+    }
+    return op.shared.some(k=>{
+      const value=lib=>k==='mapOrder'?orderOf(lib):lib[k];
+      return !equal(value(sent),value(live)) && !equal(value(base),value(disk)) &&
+        !equal(value(live),value(disk));
+    });
+  }
+  async function send() {
+    const op=pending;
+    let result;
+    if(flushError) {
+      result=await bounded(documents.receipt(op.opId));
+      if(!matchingReceipt(result,op.opId)) {
+        if(result?.status!=='unknown' || result.opId!==op.opId)throw Error('unverified receipt');
+        // Unknown alone proves nothing. Re-submit only the original immutable
+        // operation. The host serializes duplicate detection before version CAS.
+        result=null;
+      }
+    }
+    result??=ambiguousReply || await bounded(documents.commit(transmissions.get(op) || op),20000);
+    if(flushError && (result?.status==='conflict' || result?.status==='rejected')) {
+      ambiguousReply=result;
+      const receipt=await bounded(documents.receipt(op.opId));
+      if(matchingReceipt(receipt,op.opId))result=receipt;
+      else if(receipt?.status!=='unknown' || receipt.opId!==op.opId || needsReceipt(op,await readDocuments())) {
+        throw Error('awaiting definitive receipt');
+      }
+    }
+    ambiguousReply=null;
+    if(result?.status==='unchanged' && result.opId===op.opId && result.diskVersion===op.baseVersion) {
+      // No durable receipt was created. Keep the confirmed snapshot, including
+      // its camera and writer. Re-read and recapture any edits made meanwhile.
+      pending=null;
+      if(op.mode==='replace')replace=false;
+      lastRejected=null;
+      reading=true;
+    } else if(matchingReceipt(result,op.opId)) {
+      // A third-party file edit can preserve our writer/revision after a lost
+      // response. Verify before clearing the journal. A real peer commit has
+      // its own revision and is handled by normal rebase, including later undo.
+      if(flushError || result.status==='duplicate') {
+        const read=await readDocuments();
+        if(read.diskVersion!==result.diskVersion) {
+          const sent=checked(op.libraryText),disk=checked(read.libraryText);
+          if(sent.revision && sent.revision===disk.revision && sent.writer===disk.writer) {
+            const written=indexMaps(sent),actual=indexMaps(disk);
+            const diverged=op.putIds.filter(id=>!sameMap(written.get(id),actual.get(id)));
+            if(diverged.length) {
+              for(const id of diverged)blocked.add(id);
+              pending=null;
+              generation++;
+              reading=queued=true;
+              flushError=disconnected=false;
+              return;
+            }
+          }
+        }
+      }
+      lastRejected=null;
+      pending=null;
+      for(const id of op.deleteIds)deleted.delete(id);
+      if(op.mode==='replace')replace=false;
+      acknowledge(result.diskVersion,op.libraryText);
+      // The receipt names a point in time, not necessarily the latest disk.
+      reading=true;
+    } else if(result?.status==='conflict' && result.diskVersion) {
+      pending=null;
+      reading=queued=true;
+      generation++;
+      if(op.mode==='replace')replaceConflict=true;
+    } else if(result?.status==='rejected') {
+      lastRejected=op;
+      pending=null;
+      rejected=queued=true;
+      problem='硬盘拒绝写入 · 查看草稿';
+      api.toast(result.message || '写入未通过检查，请先下载备份。',true);
+    } else throw Error('unverified commit');
+    flushError=rejected;
+    disconnected=false;
+    delay=350;
+  }
+
+  // One writer and one read barrier. Notifications are invalidations, never
+  // snapshots. If a push arrives during read() the next iteration reads again.
+  let deferredRead=null;
+  async function pump() {
+    if(!api || running || paused || reloading || replaceConflict)return;
+    running=true;
+    let wait=0;
+    try {
+      if(pending) {
+        await send();
+      } else if(reading || deferredRead) {
+        let data=deferredRead;
+        if(reading) {
+          reading=false;
+          data=await readDocuments();
+        }
+        deferredRead=null;
+        if(paused || reloading)return;
+        if(!reading && data.diskVersion!==knownDiskVersion) {
+          if(!canAdopt(data)) {
+            deferredRead=data;
+            wait=140;
+            return;
+          }
+          integrateRemote(data);
+        }
+        disconnected=false;
+        if(!rejected)flushError=false;
+        if(!reading)refreshDrafts();
+      } else if(queued && !rejected) {
+        if(composing || api.state.dirty || api.state.loading) {wait=120;return;}
+        pending=request();
+        queued=false;
+        if(pending) {
+          generation++;
+          capture();
+          // For a large IndexedDB-backed draft wait for the strict transaction
+          // before starting an operation that may survive this window.
+          if(!durable)await pendingWrite;
+          if(!paused && !reloading)await send();
+        } else {
+          for(const id of deleted)if(!indexMaps(checked(confirmed)).has(id))deleted.delete(id);
+        }
+      }
+    } catch {
+      if(pending)flushError=true;
+      else reading=true;
+      disconnected=true;
+      wait=delay;
+      delay=Math.min(5000,delay*2);
+    } finally {
+      running=false;
+      capture();
+      if(pending || reading || deferredRead || (queued && !rejected))schedule(wait);
+    }
+  }
+
+  document.addEventListener('compositionstart',()=>{composing=true;},true);
+  document.addEventListener('compositionend',()=>{
+    composing=false;
+    queueMicrotask(()=>{
+      if(api?.state.dirty)api.scheduleSave();
+      capture();
+      schedule();
+    });
+  },true);
+  window.addEventListener('pagehide',()=>{
+    paused=true;
+    versionCheckController?.abort();
+    clearTimeout(retryTimer);
+    unsubscribe?.();
+    subscribed=false;
+  });
+  function subscribeHost() {
+    if(subscribed)return;
+    try {
+      unsubscribe=documents.subscribe(({diskVersion})=>{
+        if(diskVersion!==knownDiskVersion || pending)invalidate();
+      });
+      subscribed=true;
+    } catch {disconnected=true;}
+  }
+  return {
+    canProtectOne,protectOne,
+    // A read-only export compares the three generations twice. A focus
+    // read alone is harmless. Replacement still requires an idle writer.
+    canTransfer(version){
+        if((version && version!==knownDiskVersion) || paused || reloading || !api || api.state.loading ||
+           pending || queued || rejected || replace || deleted.size || dirty() || editing() || composing ||
+           conflict() || disconnected || deferredRead)return false;
+        if(!api.state.dirty)return true;
+        // Fit and zoom share the autosave timer with edits. Only the disk
+        // contents are exported. Verify all maps and shared data both times.
+        try {
+          const live=checked(ZCore.serializeLibrary(api.getLibrary()));
+          const {ids,shared}=differences(live,checked(confirmed));
+          return !ids.length && !shared.length;
+        } catch {return false;}
+    },
+    get composing(){return composing;},
+    get saving(){return !!pending || queued && !rejected;},
+    get pending(){return pending;},
+    get conflict(){return conflict();},
+    get error(){return rejected?problem:pending?'正在核对写入 · 查看草稿':'连接中断 · 自动重试';},
+    protect,
+    deleting(id){deleted.add(id);generation++;},
+    canReplace(){
+      if(pending || queued || conflict() || dirty() || api.state.dirty || disconnected || reading || deferredRead || running) {
+        api.toast('请先确认当前改动已保存，再恢复整个资料库。',true);return false;
+      }
+      return true;
+    },
+    beginReplace(next){
+      // Only the confirmed restore dialog may authorize bulk replacement.
+      // Freeze its removal set now. A later disk addition is never included.
+      const keep=indexMaps(next);
+      deleted.clear();
+      for (const m of checked(confirmed).maps) if (!keep.has(m.id)) deleted.add(m.id);
+      replace=true;
+      generation++;
+    },
+    enqueue(){versionCheckController?.abort();queued=true;rejected=false;capture();schedule();},
+    start(){
+      paused=false;
+      subscribeHost();
+      // The page was rendered from a stable disk read. SSE invalidates it if
+      // another writer has since changed the version; the write still uses
+      // the server's base-version CAS, so an early edit cannot bypass checks.
+      refreshDrafts();
+      schedule();
+    },
+    check(){
+      if(paused || running || checking || reloading || diskOutdated || !knownDiskVersion ||
+          pending || queued || inFlight || api?.state.dirty || editing() || busy())return;
+      subscribeHost();
+      // Earlier hosts only expose a full read. Keep that read on their own transport.
+      if(typeof documents.version!=='function'){invalidate();return;}
+      checking=true;
+      const started=generation;
+      const controller=new AbortController();
+      versionCheckController=controller;
+      let timedOut=false;
+      const timeout=setTimeout(()=>{timedOut=true;controller.abort();},12000);
+      Promise.resolve().then(()=>documents.version(controller.signal))
+        .then(data=>{
+          if(!data.diskVersion || data.libraryId!==libraryId)throw Error('wrong library');
+          if(started!==generation || inFlight)return;
+          disconnected=false;
+          if(data.diskVersion!==knownDiskVersion)invalidate();
+        })
+        .catch(()=>{
+          if(controller.signal.aborted&&!timedOut)return;
+          disconnected=true;
+          reading=true;
+          paint();
+          const wait=delay;
+          delay=Math.min(5000,delay*2);
+          schedule(wait);
+        })
+        .finally(()=>{
+          clearTimeout(timeout);
+          if(versionCheckController===controller)versionCheckController=null;
+          checking=false;
+        });
+    },
+    retry(){rejected=false;invalidate();},
+    cancelCheck(){versionCheckController?.abort();}
+  };
+}
+
 let pendingSignal=false, wakeTimer, blockedEdit;
 function wake(version=true) {
   pendingSignal=version;
@@ -440,6 +1139,7 @@ function wake(version=true) {
   wakeTimer=setTimeout(pump,16);
 }
 function subscribe() {
+  if(sync)return sync.start();
   if (!window.EventSource) return;
   const stream=new EventSource('/api/qisi/events');
   stream.onerror=()=>{ disconnected=true;paint(); };
@@ -450,13 +1150,15 @@ function subscribe() {
 }
 // WebView shutdown does not run beforeunload. Confirm even large IndexedDB
 // writes before allowing the native window to disappear.
-if (window.__QISI_DESKTOP_HOST__ && window.chrome?.webview) {
-  host.openFolder=()=>window.chrome.webview.postMessage({type:'qisi-folder'});
+if (sync || (window.__QISI_DESKTOP_HOST__ && window.chrome?.webview)) {
+  if(window.__QISI_DESKTOP_HOST__ && window.chrome?.webview)host.openFolder=()=>window.chrome.webview.postMessage({type:'qisi-folder'});
   window.__qisiCloseReady=()=>{
-    if (!api || busy() || api.state.fileWriting || api.state.filePending) return false;
+    if (!api || busy() || sync?.composing || api.state.fileWriting || api.state.filePending) return false;
     if (api.state.editing) { api.finishEdit(); return false; }
     capture();
     if (api.state.dirty || api.state.viewTimer || api.state.fileError) return false;
+    if(unsafeHistory.size)return false;
+    if(sync)return durable && !unavailable && (!sync.saving || !!journal && (disconnected || flushError));
     return durable && !unavailable && !inFlight && !reconciling &&
       (!latestPending || diskOutdated || flushError);
   };
@@ -570,6 +1272,7 @@ async function flushNext() {
 }
 
 function retry() {
+  if(sync)return sync.retry();
   if (reconciling) { retryRequested = true; return; }
   if (uncertain && !diskOutdated && !inFlight && !reconciling) {
     // A previous reply might be missing. A later request must not displace
@@ -580,6 +1283,7 @@ function retry() {
 }
 
 async function checkDiskVersion() {
+  if(sync)return sync.check();
   if (checking || reconciling || reloading || diskOutdated || !knownDiskVersion) return;
   checking = true;
   const started = generation;
@@ -610,6 +1314,7 @@ Storage.prototype.setItem = function(key,value) {
   if (this !== localStorage || (key !== QISI_KEY && key !== QISI_PREV_KEY)) return origSet.call(this,key,value);
   mem.set(key,String(value));
   if (key !== QISI_KEY) return;
+  if(sync){sync.enqueue();return;}
   latestPending = String(value);
   if (reloading) return;
   capture();
@@ -623,8 +1328,10 @@ Storage.prototype.removeItem = function(key) {
 async function forget(row) {
   // Other tabs may still be editing. Never clear a later revision.
   try {
-    if (JSON.parse(origGet.call(localStorage,row.key) || 'null')?.seq === row.seq)
+    if (JSON.parse(origGet.call(localStorage,row.key) || 'null')?.seq === row.seq) {
       origRemove.call(localStorage,row.key);
+      origRemove.call(localStorage,QISI_KEY+':matched:'+row.key.slice(prefix.length));
+    }
   } catch {}
   try {
     await transaction('readwrite', store => {
@@ -650,13 +1357,17 @@ async function refreshDrafts(baseText = confirmed) {
 
 function restore(row,dialog) {
   capture();
-  if (diskOutdated || dirty() || restored || editing() || api.state.dirty || inFlight || latestPending) {
+  // fit() and navigation also set the engine's dirty bit. In host v2,
+  // capture() just checked the live content, including pending input and
+  // removals. Only allow the timer through when that check found no changes.
+  const enginePending=api.state.dirty && (!sync || api.state.loading || reloading);
+  if (diskOutdated || dirty() || restored || editing() || enginePending || inFlight || latestPending) {
     api.toast('请先处理当前编辑或刷新到硬盘最新版，再恢复草稿。',true);
     return;
   }
   try {
     const raw = ZCore.validateLibrary(JSON.parse(row.text));
-    const copies = raw.maps.filter(m => row.ids.includes(m.id));
+    const copies = row.v2 ? ZCore.clone(row.maps) : raw.maps.filter(m => row.ids.includes(m.id));
     if (!copies.length) throw Error('没有可恢复的导图');
     const active = copies.find(m => m.id === raw.activeId) || copies[0];
     for (const m of copies) m.id = ZCore.uid('map');
@@ -769,24 +1480,46 @@ async function showDrafts() {
   make(dialog,'h3','本机草稿');
   const note = make(dialog,'p','正在核对硬盘内容…');
   const content = make(dialog,'div','');
+  if(sync) {
+    if(emergency) {
+      const backup=JSON.stringify(emergency);
+      make(dialog,'p','当前内容无法通过备份校验，请下载原始内容。此文件仅用于找回文字和资料。');
+      make(dialog,'button','下载原始内容').onclick=()=>api.download(backup,'栖思待核对-'+Date.now()+'.json','application/json;charset=utf-8');
+    }
+    if (flushError || disconnected)make(dialog,'button','重新核对并保存').onclick=()=>{dialog.close();sync.retry();};
+    if (sync.conflict)make(dialog,'button','保留草稿并加载硬盘版').onclick=()=>{dialog.close();requestManualRefresh();};
+  }
   make(dialog,'button','关闭').onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
   dialog.showModal();
 
-  let baseText = confirmed, source = '上次读取';
+  let baseText = confirmed, source = '上次读取', verifiedVersion;
   try {
-    const res = await fetch('/api/qisi/library',{cache:'no-store',signal:AbortSignal.timeout(5000)});
-    if (!res.ok) throw Error('read failed');
-    const {library,diskVersion} = await res.json();
-    if (library.libraryId !== JSON.parse(confirmed).libraryId || !diskVersion) throw Error('wrong library');
-    ZContent.unpack(library);
-    baseText = JSON.stringify(library);
+    if(sync) {
+      const disk=await readDocuments();
+      baseText=disk.libraryText;
+      verifiedVersion=disk.diskVersion;
+    }
+    else {
+      const res = await fetch('/api/qisi/library',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+      if (!res.ok) throw Error('read failed');
+      const {library,diskVersion} = await res.json();
+      if (library.libraryId !== JSON.parse(confirmed).libraryId || !diskVersion) throw Error('wrong library');
+      ZContent.unpack(library);
+      baseText = JSON.stringify(library);
+    }
     source = '硬盘';
   } catch { /* Offline comparison must be explicitly labelled. */ }
   if (!dialog.open) return;
   const base = unpack(baseText);
-  const rows = await recoverable(baseText,source === '硬盘');
+  const rows = await recoverable(baseText,source === '硬盘',verifiedVersion);
+  if(sync || unsafeHistory.size) {
+    for(const row of [...unsafeHistory.values(),sync && !emergency?journal:null].filter(Boolean)) {
+      const snapshot=checked(row.text);
+      rows.unshift({...row,current:true,maps:snapshot.maps.filter(m=>row.ids.includes(m.id))});
+    }
+  }
   if (!dialog.open) return;
   note.textContent = (source === '硬盘' ? '' : '未能读取硬盘，以下仅与上次读取的版本对比。') +
     (rows.length ? '请核对差异。恢复会新建副本，保留原图。' : '没有发现需要恢复的内容差异。');
@@ -794,6 +1527,11 @@ async function showDrafts() {
   for (const row of rows) {
     const entry = make(content,'section','');
     make(entry,'small','记录时间 '+new Date(row.at).toLocaleString());
+    if(row.current)make(entry,'p','本窗口 · '+(unavailable || unsafeHistory.size?'尚未安全保存，请先下载备份。':'正在编辑，可下载备份。'));
+    if(row.history)make(entry,'p',row.history+'。此操作可能覆盖另一端的改动，已暂停。');
+    if(row.unconfirmed)make(entry,'p','尚未收到写入回执，硬盘仍是原版本。可另存为副本，原图不变。');
+    if(row.waiting)make(entry,'p','写入回执待核对，不能确定此稿是否已写入。仅提供备份，请勿据此覆盖原图。');
+    if(row.removed?.length)make(entry,'p','待核对的删除操作 · '+row.removed.map(id=>base.maps.find(m=>m.id===id)?.title||id).join('、'));
     if (row.unreadable) make(entry,'p','无法核对这份记录，请先下载备份。');
     else {
       for (const map of row.maps) comparison(entry,base.maps.find(m => m.id === map.id),map,make,source);
@@ -803,12 +1541,17 @@ async function showDrafts() {
         for (const [,draft] of JSON.parse(row.extras)) make(entry,'textarea',draft.text).readOnly = true;
       }
     }
-    if (row.maps?.length) {
+    if (row.maps?.length && !row.current && !row.waiting) {
       const copy = make(entry,'button','恢复为副本');
       copy.dataset.restoreDraft = '';
       copy.onclick = () => restore(row,dialog);
+      if(api.getLibrary().maps.length+row.maps.length>ZCore.LIMITS.maps) {
+        copy.disabled=true;
+        make(entry,'p','图库容量不足，仍可下载备份。');
+      }
     }
-    make(entry,'button','下载整库备份').onclick = () => api.download(row.text,'栖思草稿-'+row.at+'.zhijian.json','application/json;charset=utf-8');
+    make(entry,'button',row.history||row.inlineId?'下载单图备份':'下载整库备份').onclick = () => api.download(row.text,'栖思草稿-'+row.at+'.zhijian.json','application/json;charset=utf-8');
+    if(row.current || row.waiting)continue;
     make(entry,'button','移除草稿').onclick = async () => {
       if (!confirm('仅移除此份本机草稿？未写入硬盘的内容将无法再从这里恢复。')) return;
       await forget(row);
@@ -820,6 +1563,7 @@ async function showDrafts() {
 async function requestManualRefresh() {
   if (reloading) return;
   capture();
+  if (unsafeHistory.size || sync?.composing || unavailable) { api.toast('最新草稿尚未安全保存，已阻止刷新。请先完成输入或下载备份。',true);return; }
   if (busy()) { api.toast('正在处理图片，请稍后刷新。',true); return; }
   if (dirty()) {
     if (!confirm('还有未写入硬盘的编辑。确定后将保留本机草稿并刷新，可点击“草稿”恢复为副本。取消可继续编辑。')) return;
@@ -852,7 +1596,7 @@ window.addEventListener('keydown',e => {
 
 window.addEventListener('beforeunload',e => {
   capture();
-  if (!reloading && (unavailable || busy() || (!durable && dirty()))) {
+  if (!reloading && (unavailable || unsafeHistory.size || busy() || (!durable && dirty()))) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -880,6 +1624,8 @@ window.__qisiConnect = () => {
   const create = ZFeatures.create, createInline = ZInlineEditor.create;
   ZFeatures.create = args => {
     api = args;
+    args.state.allowHistory=allowHistory;
+    if(sync)args.state.documentSync=sync;
     return create(args);
   };
   ZInlineEditor.create = args => (inline = createInline(args));
@@ -941,6 +1687,18 @@ function settingsMenu(pill,update,actions,menu) {
   new MutationObserver(sync).observe(pill,{childList:true,attributes:true,attributeFilter:['aria-busy','title']});
   sync();
   panel.append(status);
+  window.__qisiMcpUI?.mount(panel,{
+    state:()=>{
+      const lib=api?.getLibrary?.();
+      // Include unsaved edits before the autosave timer, but not camera-only fitting.
+      if(api?.state.dirty&&!editing()&&!busy())capture();
+      const dirtyNow=dirty()||unavailable||!durable||diskOutdated||flushError||!!inFlight||!!latestPending||
+        !!sync?.saving||!!sync?.conflict;
+      const editingNow=editing(),busyNow=busy()||!!reconciling||!!sync?.composing;
+      return {library:lib||null,version:knownDiskVersion,dirty:dirtyNow,editing:editingNow,busy:busyNow,
+        blocked:!lib||dirtyNow||editingNow||busyNow};
+    }
+  });
   document.body.append(panel);
   update?.addEventListener('click',()=>panel.hidePopover(),true);
   const attach=button=>{
@@ -999,7 +1757,8 @@ function installDiskControls(btn) {
   draftsButton.onclick = showDrafts;
   btn.before(draftsButton);
   btn.onclick = () => {
-    if (diskOutdated) requestManualRefresh();
+    if(unsafeHistory.size || sync && (unavailable || sync.conflict || disconnected || flushError)) showDrafts();
+    else if (diskOutdated) requestManualRefresh();
     else if (disconnected) checkDiskVersion();
     else if (flushError) retry();
     else openFolder();

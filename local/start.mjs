@@ -93,7 +93,7 @@ async function run(){
   await mkdir(profile,{recursive:true});
   const file=path.join(profile,'service-'+port+'.key');
   const secret=randomBytes(32);
-  const sign=(key,challenge)=>createHmac('sha256',key).update(JSON.stringify(['tray-v1',challenge,root,path.resolve(dataDir)])).digest('hex');
+  const sign=(key,challenge)=>createHmac('sha256',key).update(JSON.stringify(['tray-v3',challenge,root,path.resolve(dataDir)])).digest('hex');
   let id;
   try {
     app=await start({port,dataDir,onClients:clients,proof:c=>sign(secret,c),

@@ -4,22 +4,24 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile, lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
-export const assetName = 'Qisi-update-tray.json';
+export const assetName = 'Qisi-update-host-v3.json';
 export const assetLimit = 8 * 1024 * 1024;
 export const publicKey = createPublicKey({
   key:Buffer.from('MCowBQYDK2VwAyEANkIKAZ/5iQgcWm8FyqeWUkUJoeNq6BqxQqdkjOkg0SM=','base64'), format:'der', type:'spki'
 });
 export const files = [
-  'package.json','qisi.html','local/bridge.js','local/library.mjs','local/model.cjs',
+  'local/mcp/ui.js',
+  'package.json','qisi.html','local/bridge.js','local/library.mjs','local/model.cjs','local/scope.mjs','local/transport.js','local/compat.mjs','local/recover-catalog.mjs',
   'src/core.js','src/relations-core.js','src/content-core.js','src/inline-core.js',
-  'src/visual-core.js','src/graphics.js','src/preview-core.js','v2/editor-tools-core.js',
+  'src/visual-core.js','v2/level-styles-core.js','src/graphics.js','src/preview-core.js','v2/editor-tools-core.js',
   'v2/media-core.js','v2/web-experience/text-model/rich-text-core.js'
 ];
 // The small loader, HTTP host, OS launcher and Node runtime stay installed.
 // Changes to their protocol must use a new format and a full installer.
 export const hostFiles = ['local/server.mjs','local/start.mjs','local/updates.mjs',
+  'local/mcp/control.mjs','local/mcp/stdio.mjs',
   'local/update-format.mjs','local/update-ui.js','Start-Qisi.cmd','tools/windows-runtime.ps1'];
-const format='qisi-application-v1';
+const format='qisi-application-v3';
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export function valid(v) {
   return typeof v==='string' && /^(0|[1-9]\d{0,6})\.(0|[1-9]\d{0,6})\.(0|[1-9]\d{0,6})$/.test(v);

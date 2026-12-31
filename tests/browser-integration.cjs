@@ -39,6 +39,10 @@ await run('概要菜单排版与其他菜单一致',async p=>{
 });
 await run('导入入口支持粘贴、校验、预览与取消',async p=>{
  await load(p);
+ // Wait out the initial fit() camera timer (250 ms) and its save (350 ms)
+ // before comparing the whole document, including revision and timestamps.
+ await p.waitForTimeout(750);
+ await p.waitForFunction(()=>!Zhijian.getState().dirty);
  const before=await p.evaluate(()=>JSON.stringify(Zhijian.getDocument()));
  await p.locator('#app-menu-button').click();
  await p.locator('#popup-menu').getByRole('menuitem',{name:'导入',exact:true}).click();

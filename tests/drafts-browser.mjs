@@ -3,33 +3,38 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import os from 'node:os';
-import {fileURLToPath} from 'node:url';
 import {start} from '../local/server.mjs';
+import {Library} from '../local/library.mjs';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
-import {spawnSync} from 'node:child_process';
 function deferred() {
  let resolve, reject;
  const promise=new Promise((yes,no)=>{resolve=yes;reject=no});
  return {promise,resolve,reject};
 }
 const plans = ['race','lost-queued','conflict','input','offline','offline-close','native-reload','undo','background','add','view','blocked','quota','same-revision','large','view-draft','preview'];
-const plan = process.argv[2];
-if(!plan) {
-  let passed=0;
-  for(const name of plans) {
-    console.log('CASE',name);
-    const run=spawnSync(process.execPath,[fileURLToPath(import.meta.url),name],{stdio:'inherit',windowsHide:true,timeout:120000});
-    if(run.status===0) passed++;
-    else process.exitCode=1;
-  }
-  console.log('Qisi',passed,'/',plans.length);
-  process.exit(process.exitCode || 0);
-}
-assert(plans.includes(plan));
 const require = createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const selected=process.argv.length>2?process.argv.slice(2):plans;
+const browserServer=await chromium.launchServer({executablePath:process.env.BROWSER_PATH || undefined,headless:true,
+  args:['--disable-background-networking','--proxy-server=http://127.0.0.1:0']});
+const browser=await chromium.connect(browserServer.wsEndpoint());
+try {
+  for(const plan of selected) {
+    assert(plans.includes(plan));
+    console.log('CASE',plan);
+    await runPlan(plan);
+  }
+} finally {
+  await browser.close().catch(()=>{});
+  const child=browserServer.process();
+  let timer;
+  const closed=browserServer.close().catch(()=>{});
+  await Promise.race([closed,new Promise(resolve=>{timer=setTimeout(()=>{child?.kill();resolve();},5000);})]);
+  clearTimeout(timer);
+}
+async function runPlan(plan) {
 const {library,fromSpec}=require('../src/reuse.js');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'qisi-isolated-'));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -43,10 +48,11 @@ Object.assign(data,{libraryId:'qisi-tests',revision:'rev1',writer:'fixture'});
 const m=data.maps[0],id=m.id,n=m.nodes[m.rootId].children[0];
 m.view={x:760,y:370,k:1};
 const maps=path.join(root,'maps');
+// Bootstrap in an empty isolated directory. The old anonymous whole-library PUT is forbidden.
+await new Library(maps).init(data);
 const app=await start({port:0,dataDir:root});
 const mapFile=path.join(maps,'map-'+id+'.qisi.json');
-const host='127.0.0.1';
-let browser,port,ctx,origin,url,version;
+let port,ctx,origin,url,version;
 const results=[],errors=[];
 const log=(label,obj)=>{results.push({label,...obj});console.log(label,JSON.stringify(obj));};
 const limit=(p,msg)=>{let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout '+msg)),16000)})]).finally(()=>clearTimeout(timer))};
@@ -62,8 +68,21 @@ const ready=async p=>{await p.locator('#qisi-disk-pill').waitFor({state:'attache
 const open=async()=>{const p=await ctx.newPage();await p.goto(origin+'/qisi');await ready(p);assert.equal(title(await doc(p)),title((await current()).library));return p};
 const isPut=r=>r.url()===url&&r.method()==='PUT';
 const save=p=>p.waitForResponse(r=>isPut(r.request()));
+async function nextPut(p,handle) {
+ let intercepted=false;
+ await p.route(url,async route=>{
+   if(intercepted || !isPut(route.request()))return route.fallback();
+   intercepted=true;
+   await handle(route);
+ });
+}
 const commit=async(p,t)=>{const [res]=await Promise.all([save(p),edit(p,t)]);assert.equal(res.status(),200);const s=await res.json();await pill(p).filter({hasText:'\u786c\u76d8\u76f4\u5b58'}).waitFor({state:'attached'});assert.equal(title((await current()).library),t);return s};
-const poll=async p=>{const [r]=await Promise.all([p.waitForResponse(version),p.evaluate(()=>window.dispatchEvent(new Event('focus')))]);const v=(await r.json()).diskVersion;await pause(100);return v};
+const poll=async p=>{
+ // v2 serializes reads with pending writes. Ask the actual editor to reconcile
+ // and read the server's advertised version independently, even during an ACK.
+ await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ const v=(await get(version)).diskVersion;await pause(120);return v;
+};
 const dirtyDone=p=>p.waitForFunction(()=>!window.Zhijian.getState().dirty);
 const conflict=p=>p.locator('#qisi-disk-pill.is-conflict').waitFor();
 const counts=new WeakMap();
@@ -83,10 +102,8 @@ try{
  origin=app.origin;port=Number(new URL(origin).port);
  url=origin+'/api/qisi/library';version=origin+'/api/qisi/version';
  const base=await get(url);
- data.libraryId=base.library.libraryId;
- const init=await fetch(url,{method:'PUT',headers:{origin,'x-qisi-base-version':base.diskVersion},body:JSON.stringify(data)});
- assert.equal(init.status,200);
- browser=await chromium.launch({executablePath:process.env.BROWSER_PATH || undefined,headless:true,args:['--disable-background-networking','--proxy-server=http://127.0.0.1:0','--proxy-bypass-list=<-loopback>;'+host+':'+port]});
+ assert.equal(base.libraryId,data.libraryId);
+ assert.deepEqual(base.library.maps,data.maps);
  ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1440,height:900}});ctx.setDefaultTimeout(18000);ctx.setDefaultNavigationTimeout(15000);
  ctx.on('page',p=>{const x={nav:0,put:0,beacon:0};counts.set(p,x);p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.isNavigationRequest())x.nav++;if(isPut(r))x.put++;if(r.url().includes('library-beacon'))x.beacon++})});
  await ctx.route(u=>u.origin!==origin,r=>{errors.push('blocked foreign request');return r.abort()});
@@ -136,17 +153,12 @@ async function runCase(){
    assert.equal(await p.evaluate(key=>!!localStorage.getItem(key),prefix+'view-only'),true);
    if (plan==='view-draft') {
      assert.equal(await chip.isVisible(),false,'a view-only old record is not an edit');
-     const gate=deferred(),seen=deferred();
-     await p.route(url,async route=>{
-       if(!isPut(route.request()))return route.continue();
-       seen.resolve();await limit(gate.promise,'release view PUT');return route.continue();
-     });
-     try {
-       await p.locator('#canvas').press('1');
-       await limit(seen.promise,'local view PUT');
-       const keys=await p.evaluate(pre=>Object.keys(localStorage).filter(k=>k.startsWith(pre)),prefix);
-       assert.deepEqual(keys,[prefix+'view-only'],'pending zoom must not make a draft');
-     } finally {gate.resolve()}
+     const before=counts.get(p).put;
+     await p.locator('#canvas').press('1');
+     await pause(950);
+     assert.equal(counts.get(p).put,before,'camera changes stay in this window');
+     const keys=await p.evaluate(pre=>Object.keys(localStorage).filter(k=>k.startsWith(pre)),prefix);
+     assert.deepEqual(keys,[prefix+'view-only'],'pending zoom must not make a draft');
      await idle(p);await p.reload();await ready(p);await pause(300);
      assert.equal(await chip.isVisible(),false);
      assert.equal(title((await current()).library),'base');
@@ -174,16 +186,21 @@ async function runCase(){
   // Direct disk updates can retain writer/revision/updatedAt. Never confuse
   // this with a lost response to our own write.
   const p=await open();
-  await p.route(url,async route=>{
+  let injected=false;
+  const intercept=async route=>{
+    if(injected || !isPut(route.request()))return route.continue();
+    injected=true;
     const res=await route.fetch({maxRedirects:0});
     assert.equal(res.status(),200);
     const changed=JSON.parse(fs.readFileSync(mapFile,'utf8'));
     changed.nodes[n].title='external';
     fs.writeFileSync(mapFile,JSON.stringify(changed,null,2)+'\n');
     await route.abort('failed');
-  },{times:1});
+  };
+  await p.route(url,intercept);
   await edit(p,'my-copy');
   await conflict(p);
+  assert(injected);
   assert.equal(title((await current()).library),'external');
   assert.equal(title(await doc(p)),'my-copy');
   await refresh(p,true);
@@ -194,25 +211,31 @@ async function runCase(){
  const a=await open();
  const before=await current();
  const held=deferred(),go=deferred();
- await a.route(version,async r=>{const response=await r.fetch({maxRedirects:0});held.resolve((await response.json()).diskVersion);await limit(go.promise,'release poll');return r.fulfill({response})},{times:1});
+  // A delayed lightweight version response must not block a versioned write.
+ await a.route(version,async r=>{const response=await r.fetch({maxRedirects:0});held.resolve((await response.json()).diskVersion);await limit(go.promise,'release version check');return r.fulfill({response})},{times:1});
  await a.evaluate(()=>window.dispatchEvent(new Event('focus')));
- try{const old=await limit(held.promise,'hold GET');assert.equal(old,before.diskVersion);const saved=await commit(a,'own-write-1');
- const delayed=a.waitForResponse(version);go.resolve();await delayed;await pause(200);
- log('stale GET arrives after PUT',{old,ack:saved.diskVersion,pill:await status(a),disk:title((await current()).library),...counts.get(a)});assert.equal(await a.locator('.is-conflict#qisi-disk-pill').count(),0)
+  try{const old=await limit(held.promise,'hold version check');assert.equal(old,before.diskVersion);const write=save(a);
+ await edit(a,'own-write-1');await dirtyDone(a);
+  const response=await write;assert.equal(response.status(),200);
+  assert.equal(await response.request().headerValue('x-qisi-base-version'),before.diskVersion);
+  const saved=await response.json();
+ assert.equal(title((await current()).library),'own-write-1');await idle(a);
+  go.resolve();
+  log('delayed version check does not block or overwrite the CAS write',{old,ack:saved.diskVersion,pill:await status(a),disk:title((await current()).library),...counts.get(a)});assert.equal(await a.locator('.is-conflict#qisi-disk-pill').count(),0)
  }finally{go.resolve()}
  const waitAck=deferred(),allowAck=deferred();
- await a.route(url,async r=>{assert(isPut(r.request()));const response=await r.fetch({maxRedirects:0});waitAck.resolve((await response.json()).diskVersion);await limit(allowAck.promise,'release put');return r.fulfill({response})},{times:1});
+ await nextPut(a,async r=>{assert(isPut(r.request()));const response=await r.fetch({maxRedirects:0});waitAck.resolve((await response.json()).diskVersion);await limit(allowAck.promise,'release put');return r.fulfill({response})});
  try{
  await edit(a,'own-write-2');const newVer=await limit(waitAck.promise,'hold ack');assert.equal(title((await current()).library),'own-write-2');
  const read=await poll(a);assert.equal(read,newVer);const during=await status(a);await edit(a,'own-write-3');await dirtyDone(a);
- const second=a.waitForResponse(r=>isPut(r.request())&&title(JSON.parse(r.request().postData()))==='own-write-3');allowAck.resolve();
+ const second=a.waitForResponse(r=>isPut(r.request())&&title(JSON.parse(r.request().postDataJSON().libraryText))==='own-write-3');allowAck.resolve();
  const res=await second;assert.equal(res.status(),200);assert.equal(await res.request().headerValue('x-qisi-base-version'),newVer);
  await pill(a).filter({hasText:'\u786c\u76d8\u76f4\u5b58'}).waitFor({state:'attached'});
  const final=await current();assert.equal(title(final.library),'own-write-3');assert.equal(final.diskVersion,await poll(a));
  log('poll reads own write before ACK + queued',{during,after:await status(a),disk:title(final.library),...counts.get(a)});
  }finally{allowAck.resolve()}
  const lost=deferred();
- await a.route(url,async r=>{const res=await r.fetch({maxRedirects:0});lost.resolve([res.status(),(await res.json()).diskVersion]);await r.abort('failed')},{times:1});
+ await nextPut(a,async r=>{const res=await r.fetch({maxRedirects:0});lost.resolve([res.status(),(await res.json()).diskVersion]);await r.abort('failed')});
  await edit(a,'own-ack-lost');const [serverCode,ver]=await limit(lost.promise,'no ACK');await a.waitForFunction(()=>document.querySelector('#qisi-disk-pill').textContent.includes('\u786c\u76d8\u76f4\u5b58'));
  assert.equal(ver,await poll(a));const stateBefore=await status(a);const [reject]=await Promise.all([save(a),edit(a,'post-lost-ack')]);assert.equal(reject.status(),200);assert.equal(title((await current()).library),'post-lost-ack');
  log('only one window, PUT applied but response lost',{serverCode,stateBefore,retryStatus:reject.status(),disk:title((await current()).library),editor:title(await doc(a)),after:await status(a),...counts.get(a)});
@@ -249,11 +272,14 @@ async function runCase(){
  await edit(b,draft,false);const aSave=await commit(a,'SAVED-A');const firstPoll=await poll(b);assert.equal(firstPoll,aSave.diskVersion);
  const typed=await b.locator('#inline-editor').textContent();assert.equal(typed,draft);
  log('poll while typing',{typed,pill:await status(b),disk:title((await current()).library),...counts.get(b)});
- const [bad]=await Promise.all([save(b),b.locator('#inline-editor').press('Enter')]);
- await conflict(b);assert.equal(bad.status(),409);assert.equal(title(await doc(b)),draft);
+ const attempts=[];
+ b.on('response',r=>{if(isPut(r.request()))attempts.push(r.status())});
+ await b.locator('#inline-editor').press('Enter');
+ // When the peer invalidation is already known, no stale PUT is needed.
+ await conflict(b);assert(attempts.every(status=>status===409));assert.equal(title(await doc(b)),draft);
  const before=await current();assert.equal(before.diskVersion,aSave.diskVersion);
- const cancel=await refresh(b,false);log('409 + cancel',{cancel,editor:title(await doc(b)),disk:title(before.library),pill:await status(b),...counts.get(b)});
- const yes=await refresh(b,true,'F5');assert.equal(yes[0][0],'confirm');log('409 + confirm F5',{yes,...counts.get(b)});
+ const cancel=await refresh(b,false);log('conflict + cancel',{cancel,editor:title(await doc(b)),disk:title(before.library),pill:await status(b),...counts.get(b)});
+ const yes=await refresh(b,true,'F5');assert.equal(yes[0][0],'confirm');log('conflict + confirm F5',{yes,...counts.get(b)});
 await recover(b,draft,'SAVED-A');
  return;
  }
@@ -277,7 +303,10 @@ assert.equal(dialogs.length,1);await recover(p,'base','SAVED-BEFORE-UNDO');
  const v=await poll(p);assert.equal(v,ext.version);assert.equal(await p.locator('#inline-editor').textContent(),token);
  log('directly add map while typing',{editor:await p.locator('#inline-editor').textContent(),pill:await status(p),count:(await current()).mapCount,...counts.get(p)});
  const [bad]=await Promise.all([save(p),p.locator('#inline-editor').press('Enter')]);
- assert.equal(bad.status(),409);await pill(p).filter({hasText:'\u786c\u76d8\u76f4\u5b58'}).waitFor({state:'attached'});
+ // A 200 is only valid after the editor has adopted the externally added map.
+ if(bad.status()===200)assert.equal(await bad.request().headerValue('x-qisi-base-version'),ext.version);
+ else assert.equal(bad.status(),409);
+ await pill(p).filter({hasText:'\u786c\u76d8\u76f4\u5b58'}).waitFor({state:'attached'});
  assert.equal(title((await current()).library),token);await commit(p,'second-edit');
  assert.equal(sha(ext.file),ext.hash);assert.equal((await doc(p)).maps.length,2);
  const ext2=await add('extra-two');await poll(p);
@@ -293,7 +322,7 @@ assert.equal(dialogs.length,1);await recover(p,'base','SAVED-BEFORE-UNDO');
  const held=deferred(),go=deferred();let bStatus=null;
  p.on('response',r=>{if(r.url().includes('library-beacon'))bStatus=r.status()});
  await p.evaluate(()=>{window.vis=[];document.addEventListener('visibilitychange',()=>window.vis.push(document.visibilityState))});
- await p.route(url,async route=>{const r=await route.fetch({maxRedirects:0});held.resolve(r.status());await limit(go.promise,'release ack');return route.fulfill({response:r})},{times:1});
+ await nextPut(p,async route=>{const r=await route.fetch({maxRedirects:0});held.resolve(r.status());await limit(go.promise,'release ack');return route.fulfill({response:r})});
  try{
  await edit(p,'WRITTEN-1');assert.equal(await limit(held.promise,'hold first'),200);
  await edit(p,'QUEUED-2');await dirtyDone(p);assert.equal(title(await doc(p)),'QUEUED-2');
@@ -301,7 +330,7 @@ assert.equal(dialogs.length,1);await recover(p,'base','SAVED-BEFORE-UNDO');
  const before=await status(p);
  await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));await pause(1000);
  await pause(400);const vis=await p.evaluate(()=>window.vis);
- go.resolve();await pause(1000);await poll(p);await pause(4200);
+ go.resolve();await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await pause(1000);await poll(p);await pause(4200);
  const after=await current();
  log('synthetic pagehide while ACK in flight + queued',{vis,before,beaconOnServer,bStatus,after:await status(p),disk:title(after.library),editor:title(await doc(p)),...counts.get(p)});
  }finally{go.resolve()}
@@ -313,8 +342,9 @@ assert.equal(dialogs.length,1);await recover(p,'base','SAVED-BEFORE-UNDO');
  if(plan==='view') {
   const a=await open();
   const s=await current();const changed=s.library.maps[0];changed.view.y+=35;
-  const r=await fetch(url,{method:'PUT',headers:{'origin':origin,'x-qisi-base-version':s.diskVersion,'content-type':'text/plain'},body:JSON.stringify(s.library)});
-  assert.equal(r.status,200);await poll(a);await idle(a);
+  // Only external files can change the stored camera in host v2.
+  fs.writeFileSync(mapFile,JSON.stringify(changed));
+  await poll(a);await idle(a);
   await commit(a,'edited-after-view');await a.reload();await ready(a);
   assert.equal(title(await doc(a)),'edited-after-view');
   assert.equal((await current()).library.maps[0].view.y,changed.view.y);
@@ -356,8 +386,9 @@ assert.equal(dialogs.length,1);await recover(p,'base','SAVED-BEFORE-UNDO');
       await p.reload();await ready(p);
       const onDisk=title((await current()).library);
       if(onDisk===text) {
-        assert.equal(title(await doc(p)),text);
+        // A reload GET may finish before the outgoing window's final commit.
         await p.locator(node).filter({hasText:text}).waitFor();
+        assert.equal(title(await doc(p)),text);
         await idle(p);
         log('native reload finished save before navigation',{onDisk});
         return;
@@ -376,7 +407,8 @@ await runCase();
  assert.deepEqual(errors,[]);log('complete',{errors});
 }catch(e){console.error('FAIL',e.stack,errors);process.exitCode=1}
 finally {
- try { await browser?.close(); }
+ try { await ctx?.close(); }
  finally { await app.close(); }
  fs.rmSync(root,{recursive:true,force:true});
+}
 }

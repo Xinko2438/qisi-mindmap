@@ -60,7 +60,7 @@ function patchWithDetails(input){
 
  if(html.split('id="qisi-rich-text-core"').length-1!==1)throw Error('Module injection is not idempotent.');
  if(html.split('QisiRichText.install').length-1>1)throw Error('Unexpected duplicate install call.');
- assert.ok(html.includes('supported=[0,17,0]'),'Version gate missing');
+ assert.ok(html.includes('supported=[0,18,0]'),'Version gate missing');
  assert.ok(html.includes('need16=true'),'requiredEditor run detection missing');
  return {html,edits,moduleSHA256:sha(readModule()),alreadyApplied:false};
 }

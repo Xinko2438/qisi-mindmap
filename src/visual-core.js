@@ -26,7 +26,40 @@ function validateNodeExtras(n,out){
  if(own(n,'nodeWidth')){if(!Number.isFinite(n.nodeWidth)||n.nodeWidth<80||n.nodeWidth>800)throw Error('节点宽度范围为 80–800 px。');out.nodeWidth=Math.round(n.nodeWidth);}
  return out;
 }
-function style(m,n,d,branch='#6489b9'){
+// Sparse overrides only. The same validator is used by disk, portable
+// documents and style presets. Never store computed inherited values.
+function validateLevelStyles(raw){
+ const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const allowed=['fontFamily','fontSize','fontWeight','fontItalic','fontUnderline','textColor','fillColor','borderColor','shape'];
+ if(!object(raw))throw Error('层级规则无效。');
+ const result={};
+ for(const [level,rule] of Object.entries(raw)){
+  if(!['root','first','deeper'].includes(level)||!object(rule)||Object.keys(rule).some(k=>!allowed.includes(k)))throw Error('层级样式包含不支持的字段。');
+  const out={};
+  validateNodeExtras(rule,out);
+  if(own(rule,'fontSize')){
+   if(!Number.isFinite(rule.fontSize)||rule.fontSize<10||rule.fontSize>48)throw Error('层级字号无效。');
+   out.fontSize=rule.fontSize;
+  }
+  for(const k of ['fontItalic','fontUnderline'])if(own(rule,k)){
+   if(typeof rule[k]!=='boolean')throw Error('层级文字样式无效。');
+   out[k]=rule[k];
+  }
+  for(const k of ['fontFamily','shape'])if(out[k]==='auto')delete out[k];
+  if(Object.keys(out).length)result[level]=out;
+ }
+ return result;
+}
+function style(m,n,d,branch='#6489b9',inheritedFontFamily){
+ if(m.levelStyles){
+  const levels=typeof module!=='undefined'&&module.exports?require('../v2/level-styles-core.js'):global.QisiLevelStyles;
+  if(!levels?.resolveNodeStyle)throw Error('缺少层级样式模块，无法安全显示。');
+  const s=levels.resolveNodeStyle(m,n,d,{branchColor:branch,inheritedFontFamily});
+  return {size:s.fontSize,family:s.fontFamily,stack:FONTS[s.fontFamily],weight:s.fontWeight,
+   text:s.textColor,fill:s.fillColor,border:s.borderColor,shape:s.shape,
+   radius:s.shape==='square'?0:s.shape==='pill'?999:d===0?9:6,
+   italic:s.fontItalic,underline:s.fontUnderline};
+ }
  const a=normalizeAppearance(m.appearance),family=n.fontFamily&&n.fontFamily!=='auto'?n.fontFamily:(a.fontFamily&&a.fontFamily!=='auto'?a.fontFamily:(d<=1?'serif':'sans'));
  const shape=n.shape&&n.shape!=='auto'?n.shape:(a.nodeShape==='auto'?'rounded':a.nodeShape);
  return {size:n.fontSize||(d===0?22:d===1?16:d===2?15:14),family,stack:FONTS[family],weight:n.fontWeight||400,
@@ -43,6 +76,6 @@ function edgePath(a,b,raw){
  return `M${x1},${y1} H${mid-dx*r} Q${mid},${y1} ${mid},${y1+dy*r} V${y2-dy*r} Q${mid},${y2} ${mid+dx*r},${y2} H${x2}`;
 }
 function svgColor(c){return c==='transparent'?'none':c;}
-const api={DEFAULT,FONTS,SHAPES,color,normalizeAppearance,validateNodeExtras,style,dash,edgePath,svgColor};
+const api={DEFAULT,FONTS,SHAPES,color,normalizeAppearance,validateNodeExtras,validateLevelStyles,style,dash,edgePath,svgColor};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;global.ZVisual=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

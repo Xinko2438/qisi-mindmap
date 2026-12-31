@@ -33,6 +33,39 @@ const wsFactory=ZWorkspace.create;
 ZWorkspace.create=function(a){workspace=a;return wsFactory(a);};
 const visualFactory=ZVisualChoices.create;
 ZVisualChoices.create=function(a){const x=visualFactory(a),sync=x.sync;x.sync=function(){enhanceNative();const r=sync();decorateChoices();return r;};return x;};
+// Selection can mix inherited defaults, explicit node values, and text runs.
+// Ctrl toggles only its own property. A mixed selection becomes uniformly on.
+function emphasisOn(m,n,key){
+ const b=api.state.layout?.byId[n.id];
+ const base=V.nodeStyleValues(m,n,b?.d??C.depthOf(m,n.id),b?.color)[key];
+ const enabled=value=>key==='fontWeight'?value===600:value===true;
+ let covered=0;
+ for(const run of n.textRuns||[]){
+  if(!enabled(run.style[key]??base))return false;
+  covered+=run.end-run.start;
+ }
+ return enabled(base)||(covered>0&&covered===n.title.length);
+}
+function toggleNodes(m,list,key){
+ const nodes=list.map(id=>m.nodes[id]).filter(Boolean);
+ const states=nodes.map(n=>emphasisOn(m,n,key));
+ const all=states.every(Boolean);
+ const value=key==='fontWeight'?(all?400:600):!all;
+ for(const [index,n] of nodes.entries()){
+  if(!all&&states[index])continue;
+  // A missing switch means inherit. Keep false on a rule-aware map even
+  // after moving to a different depth. Plain maps keep their old encoding.
+  if(value===false&&!m.levelStyles)delete n[key];
+  else n[key]=value;
+  if(!n.textRuns?.length)continue;
+  const cleaned=[];
+  for(const run of n.textRuns){
+   const style={...run.style};delete style[key];
+   if(Object.keys(style).length)cleaned.push({...run,style});
+  }
+  if(cleaned.length)n.textRuns=cleaned;else delete n.textRuns;
+ }
+}
 function format(kind){
  if(!api)return;const state=api.state,relation=state.relationId&&state.relationFocus==='label',list=ids();if(!relation&&!list.length)return;
  const labelEl=$('relation-label-editor'),labelActive=relation&&labelEl&&!labelEl.hidden&&document.activeElement===labelEl;
@@ -40,7 +73,7 @@ function format(kind){
  const editing=state.editing?.id,editor=$('inline-editor');let cursor=null;
  if(editing&&editor){const sel=getSelection();if(sel?.rangeCount&&editor.contains(sel.anchorNode)){const r=sel.getRangeAt(0),a=r.cloneRange(),b=r.cloneRange();a.selectNodeContents(editor);a.setEnd(r.startContainer,r.startOffset);b.selectNodeContents(editor);b.setEnd(r.endContainer,r.endOffset);cursor={start:a.toString().length,end:b.toString().length};}}
  if(!labelActive)api.finishEdit();const key=kind==='bold'?'fontWeight':kind==='italic'?'fontItalic':'fontUnderline';
- api.commit(m=>{if(relation){const r=m.relations.find(r=>r.id===state.relationId);if(!r)return;const rk=kind==='bold'?'labelFontWeight':kind==='italic'?'labelItalic':'labelUnderline';const s=R.style(r.style);if(kind==='bold')s[rk]=s[rk]===600?400:600;else if(s[rk])delete s[rk];else s[rk]=true;r.style=R.style(s);}else{const all=list.every(id=>kind==='bold'?m.nodes[id]?.fontWeight===600:!!m.nodes[id]?.[key]);const nextVal=kind==='bold'?(all?400:600):!all;for(const id of list)if(m.nodes[id]){const n=m.nodes[id];if(kind==='bold'||nextVal)n[key]=nextVal;else delete n[key];if(n.textRuns?.length){const cleaned=[];for(const run of n.textRuns){const rs={...run.style};delete rs[key];if(Object.keys(rs).length)cleaned.push({start:run.start,end:run.end,style:rs});}if(cleaned.length)n.textRuns=cleaned;else delete n.textRuns;}}}},'修改文字'+({bold:'字重',italic:'斜体',underline:'下划线'}[kind]));
+ api.commit(m=>{if(relation){const r=m.relations.find(r=>r.id===state.relationId);if(!r)return;const rk=kind==='bold'?'labelFontWeight':kind==='italic'?'labelItalic':'labelUnderline';const s=R.style(r.style);if(kind==='bold')s[rk]=s[rk]===600?400:600;else if(s[rk])delete s[rk];else s[rk]=true;r.style=R.style(s);}else toggleNodes(m,list,key);},'修改文字'+({bold:'字重',italic:'斜体',underline:'下划线'}[kind]));
  inspector?.sync(true);
  if(labelActive&&labelEl&&!labelEl.hidden){labelEl.focus({preventScroll:true});if(labelCursor)labelEl.setSelectionRange(labelCursor.start,labelCursor.end);}
  else{
@@ -61,8 +94,8 @@ function unsummary(){const list=ids();if(!list.some(id=>api.map().nodes[id]?.sum
 function fold(open){const selected=ids();if(!selected.length)return;api.finishEdit();api.commit(m=>{for(const root of selected)for(const id of C.descendants(m,root))if(!C.isRoot(m,id))m.nodes[id].collapsed=!open;},open?'展开分支':'折叠分支');}
 const STYLE_FIELDS=['fontSize','fontFamily','fontWeight','fontItalic','fontUnderline','textColor','fillColor','borderColor','shape','color','nodeWidth'];
 const TEXT_RUN_FIELDS=['fontFamily','fontSize','fontWeight','fontItalic','fontUnderline','textColor'];
-function copyStyle(){const n=api.map().nodes[ids()[0]];if(!n)return;styleClipboard=Object.fromEntries(STYLE_FIELDS.filter(k=>n[k]!==undefined).map(k=>[k,n[k]]));api.toast('已复制节点样式。');}
-function pasteStyle(){if(!styleClipboard||!ids().length)return;api.finishEdit();let hadColor=false;api.commit(m=>{const targets=ids();for(const id of targets)if(m.nodes[id]){if(m.nodes[id].color)hadColor=true;for(const k of STYLE_FIELDS)delete m.nodes[id][k];Object.assign(m.nodes[id],styleClipboard);if(m.nodes[id].textRuns?.length){const cleaned=[];for(const run of m.nodes[id].textRuns){const rs={...run.style};for(const rk of TEXT_RUN_FIELDS)delete rs[rk];if(Object.keys(rs).length)cleaned.push({start:run.start,end:run.end,style:rs});}if(cleaned.length)m.nodes[id].textRuns=cleaned;else delete m.nodes[id].textRuns;}}if(styleClipboard.color||hadColor)QisiBranchColor.cascade(m,targets);},'粘贴节点样式');}
+function copyStyle(){if(window.QisiFormatPainter)return QisiFormatPainter.copy();const n=api.map().nodes[ids()[0]];if(!n)return;styleClipboard=Object.fromEntries(STYLE_FIELDS.filter(k=>n[k]!==undefined).map(k=>[k,n[k]]));api.toast('已复制节点样式。');}
+function pasteStyle(){if(window.QisiFormatPainter)return QisiFormatPainter.paste();if(!styleClipboard||!ids().length)return;api.finishEdit();let hadColor=false;api.commit(m=>{const targets=ids();for(const id of targets)if(m.nodes[id]){if(m.nodes[id].color)hadColor=true;for(const k of STYLE_FIELDS)delete m.nodes[id][k];Object.assign(m.nodes[id],styleClipboard);if(m.nodes[id].textRuns?.length){const cleaned=[];for(const run of m.nodes[id].textRuns){const rs={...run.style};for(const rk of TEXT_RUN_FIELDS)delete rs[rk];if(Object.keys(rs).length)cleaned.push({start:run.start,end:run.end,style:rs});}if(cleaned.length)m.nodes[id].textRuns=cleaned;else delete m.nodes[id].textRuns;}}if(styleClipboard.color||hadColor)QisiBranchColor.cascade(m,targets);},'粘贴节点样式');}
 function shortcuts(){api.dialog('快捷键',`<div class="qisi-shortcut-grid">${[
  ['Ctrl B / I / U','加粗 / 斜体 / 下划线'],['Ctrl G','为所选节点创建概要'],['Ctrl Shift G','解除概要关联'],['Ctrl [ / ]','折叠 / 展开分支'],['Tab / Insert','添加子节点'],['Enter / Shift Enter','添加同级节点'],['Shift Tab','提升一个层级'],['Space / F2 / 双击','原位编辑文字'],['Ctrl Shift C / V','复制 / 粘贴节点样式'],['Ctrl + / −','调整节点字号'],['Ctrl 0 / Ctrl 1','适合窗口 / 实际大小'],['Ctrl S / Ctrl Shift S','保存 / 另存为'],['Ctrl Z / Ctrl Shift Z','撤销 / 重做'],['Ctrl K / Ctrl F','全部命令 / 搜索'],['Ctrl 拖动空白','框选节点'],['A / B / F4','左导航 / 右编辑栏'],[document.body.hasAttribute('data-qisi-workspace')?'Ctrl L':'R / Ctrl L','添加关系线'],['I / T / N','图片 / 表格 / 备注']
  ].map(([key,text])=>'<kbd>'+key+'</kbd><span>'+text+'</span>').join('')}</div>`,[{label:'关闭',run:api.closeModal}]);}

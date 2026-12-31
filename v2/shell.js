@@ -61,7 +61,7 @@ function install(){
  const observer=new MutationObserver(schedule);
  for(const id of ['document-title','save-status','node-stats','selection-status','zoom-label'])observer.observe($(id),{childList:true,characterData:true,subtree:true});
  observer.observe(document.querySelector('head>title'),{childList:true});observer.observe($('sidebar'),{attributes:true,attributeFilter:['hidden']});observer.observe($('inspector-dock'),{attributes:true,attributeFilter:['class','data-mode']});
- window.QisiApp=Object.freeze({version:'1.0.0',engineVersion:Zhijian.version,storageKey:prefix,brand:'栖思',theme:'neutral-white',getState:()=>({leftExpanded:!$('sidebar').hidden,navMode,ready,presetUpdate:window.QisiPresetTheme?.result||null})});window.QisiV2=window.QisiApp;
+ window.QisiApp=Object.freeze({version:'__QISI_VERSION__',engineVersion:Zhijian.version,storageKey:prefix,brand:'栖思',theme:'neutral-white',getState:()=>({leftExpanded:!$('sidebar').hidden,navMode,ready,presetUpdate:window.QisiPresetTheme?.result||null})});window.QisiV2=window.QisiApp;
  sync();
 }
 window.addEventListener('load',install,{once:true});

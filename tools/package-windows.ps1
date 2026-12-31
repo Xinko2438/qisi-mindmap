@@ -6,7 +6,7 @@ $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutputFile) {
     $dist = Join-Path $root 'dist'
     [void][IO.Directory]::CreateDirectory($dist)
-    $OutputFile = Join-Path $dist 'Qisi-Windows-x64.zip'
+    $OutputFile = Join-Path $dist ('Qisi-Windows-x64-' + (Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version + '.zip')
 }
 $OutputFile = [IO.Path]::GetFullPath($OutputFile)
 if (Test-Path -LiteralPath $OutputFile) {throw "Output already exists: $OutputFile"}
@@ -16,9 +16,11 @@ $inputs = @(
     'runtime/Qisi.exe','runtime/Microsoft.Web.WebView2.Core.dll','runtime/Microsoft.Web.WebView2.WinForms.dll',
     'runtime/WebView2Loader.dll','runtime/WebView2-LICENSE.txt','runtime/WebView2-NOTICE.txt','windows/qisi.ico',
     'qisi.html', 'Start-Qisi.cmd', 'README.md', 'LICENSE', 'package.json',
-    'local/start.mjs', 'local/server.mjs', 'local/library.mjs', 'local/bridge.js', 'local/model.cjs',
+    'Restore-Qisi.cmd', 'tools/migrate-library.mjs',
+    'local/start.mjs', 'local/server.mjs', 'local/library.mjs', 'local/bridge.js', 'local/model.cjs', 'local/scope.mjs', 'local/transport.js', 'local/compat.mjs', 'local/recover-catalog.mjs',
+    'local/mcp/control.mjs', 'local/mcp/stdio.mjs', 'local/mcp/ui.js', 'docs/phase-2-recovery.md', 'docs/mcp-local.md',
     'local/updates.mjs', 'local/update-format.mjs', 'local/update-ui.js',
-    'src/core.js', 'src/relations-core.js', 'src/content-core.js', 'src/inline-core.js', 'src/visual-core.js',
+    'src/core.js', 'src/relations-core.js', 'src/content-core.js', 'src/inline-core.js', 'src/visual-core.js', 'v2/level-styles-core.js',
     'src/graphics.js', 'src/preview-core.js', 'v2/editor-tools-core.js', 'v2/media-core.js',
     'v2/web-experience/text-model/rich-text-core.js',
     'runtime/node.exe', 'runtime/NODE-LICENSE.txt', 'tools/windows-runtime.ps1'

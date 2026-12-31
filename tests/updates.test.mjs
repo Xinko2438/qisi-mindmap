@@ -7,8 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {fixture} from './update-fixture.mjs';
 import {newer,unpack,valid} from '../local/update-format.mjs';
 
-async function setup(t,prepare) {
-  const f=await fixture();
+async function setup(t,prepare,options) {
+  const f=await fixture(options);
   if (prepare) await prepare(f);
   const app=await f.launch();
   t.after(async()=>{await app.close();await fs.rm(f.dir,{recursive:true,force:true});});
@@ -27,6 +27,19 @@ async function setup(t,prepare) {
 test('numeric stable versions only',()=>{
   for(const v of ['1.2','01.2.3','1.0.0-beta','../20.0.0','20.0.0+local','99999999.1.2'])assert(!valid(v));
   assert(newer('1.10.0','1.9.8'));assert(!newer('1.0.1','1.0.1'));assert(!newer('1.0.0','2.0.0'));
+});
+test('a release candidate never consults the feed or installs a stable payload',async t=>{
+  let requests=0;
+  const f=await setup(t,({feed})=>{
+    for(const method of ['release','fetchAsset'])feed[method]=async()=>{requests++;throw Error('unexpected update request');};
+  },{candidate:true});
+  assert.match(f.current,/-rc\.\d+$/);
+  const check=await f.action('check');
+  assert.equal(check.current,f.current);
+  assert.equal(check.status,'protected');
+  assert.equal((await f.stage()).error,'stale');
+  assert.equal(requests,0);
+  assert(!(await f.page()).includes('data-upgrade-proof'));
 });
 test('same-origin and page key required; arbitrary targets cannot be installed',async t=>{
   const f=await setup(t);

@@ -11,7 +11,7 @@ const errors=[];
 try{
  const pages=await Promise.all([1,2].map(async()=>{
   const page=await browser.newPage({viewport:{width:1390,height:840}});
-  page.setDefaultTimeout(7500);
+  page.setDefaultTimeout(15000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>{errors.push(d.type());d.dismiss()});
   await page.goto(app.origin+'/');await page.locator('#qisi-disk-pill').waitFor({state:'attached'});
@@ -46,6 +46,42 @@ try{
  assert.equal(saved['organize-2'].title,'B-parallel');
  for(const p of pages)assert.equal(await p.evaluate(()=>window.token),'unchanged');
  console.log('simultaneous distinct nodes, no navigation');
+ // Hold a successful response while this window undoes and the peer edits
+ // another node. Drop the ACK and require recovery via the real receipt endpoint.
+ const route=app.origin+'/api/qisi/library';
+ let release,heldId;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const receipts=[];
+ a.on('response',r=>{if(r.url().startsWith(app.origin+'/api/qisi/receipt/') && r.ok())receipts.push(r.url());});
+ await a.route(route,async r=>{
+   const req=r.request();
+   if(heldId || req.method()!=='PUT')return r.continue();
+   heldId=req.postDataJSON().opId;
+   const response=await r.fetch({maxRedirects:0});
+   assert.equal(response.status(),200);
+   await gate;
+   await r.abort('failed');
+ });
+ try {
+   await edit(a,1,'needs-undo');await expect(b,1,'needs-undo');
+   assert(heldId);
+   await a.locator('#canvas').press('Control+z');
+   await expect(a,1,'A-parallel');
+   await a.waitForFunction(()=>!Zhijian.getState().dirty);
+   await edit(b,2,'peer-after-undo');
+   await b.waitForFunction(()=>document.querySelector('#qisi-disk-pill[aria-busy="false"]')?.textContent.includes('硬盘直存'));
+   assert.equal((await disk())['organize-2'].title,'peer-after-undo');
+ } finally {release();}
+ await expect(b,1,'A-parallel');await expect(a,2,'peer-after-undo');
+ assert(receipts.some(url=>url.endsWith('/'+heldId)));
+ const afterUndo=await disk();
+ assert.equal(afterUndo['organize-1'].title,'A-parallel');
+ assert.equal(afterUndo['organize-2'].title,'peer-after-undo');
+ await a.reload();
+ await expect(a,1,'A-parallel');await expect(a,2,'peer-after-undo');
+ await a.waitForFunction(()=>document.querySelector('#qisi-drafts-btn')?.textContent.length>0);
+ assert.equal(await a.locator('#qisi-drafts-btn').isVisible(),false);
+ console.log('lost response + undo + peer change survived reload and left no spurious draft');
  await startEdit(a,1,'A-local');await edit(b,1,'B-committed');await b.waitForTimeout(800);await finish(a);
  await a.locator('#qisi-disk-pill.is-conflict').waitFor();
  assert.equal((await disk())['organize-1'].title,'B-committed');

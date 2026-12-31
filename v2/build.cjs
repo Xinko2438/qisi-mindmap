@@ -15,7 +15,12 @@ function data(){const demo=demoMap();const lib=require('../src/reuse.js').librar
 const icon=name=>`<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const button=(action,name,label,extra='')=>`<button class="icon-button ${extra}" data-action="${action}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
 function render(library=data()){
- const shared=Shared.render(library);let html=shared,logo=read('v2/assets/qisi-mint.svg').trim(),uri='data:image/svg+xml,'+encodeURIComponent(logo),css=read('v2/theme.css')+'\n'+read('v2/editor-tools.css')+'\n'+read('v2/media-inspector.css'),bridge=read('v2/shell.js');
+ const shared=Shared.render(library);let html=shared,logo=read('v2/assets/qisi-mint.svg').trim(),uri='data:image/svg+xml,'+encodeURIComponent(logo),css=read('v2/theme.css')+'\n'+read('v2/editor-tools.css')+'\n'+read('v2/media-inspector.css')+'\n'+read('v2/style-defaults.css');
+ const version=JSON.parse(read('package.json')).version;
+ assert.match(version,/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
+ const shell=read('v2/shell.js');
+ assert.equal(shell.split('__QISI_VERSION__').length,2);
+ const bridge=shell.replace('__QISI_VERSION__',version);
  new vm.Script(bridge,{filename:'v2/shell.js'});
  const cut=html.indexOf('<script id="seed"');assert.ok(cut>0);let chrome=html.slice(0,cut),engine=html.slice(cut);
  chrome=chrome.replace('<body>','<body class="qisi-v2">').replace(/<title>[\s\S]*?<\/title>/,'<title>栖思 · '+C.esc(library.maps.find(m=>m.id===library.activeId)?.title||'思维导图')+'</title>');
@@ -35,7 +40,7 @@ function render(library=data()){
  chrome=chrome.replace('<span class="status-end">离线工作台 <span class="version">0.15.2</span></span>','<span class="status-end">栖思</span>');
 
  const app=read('src/app.js').replace(/<\/script/gi,'<\\/script');assert.ok(engine.includes('<script>'+app+'</script>'));
- const fixes=['editor-tools-core.js','media-core.js','branch-color.js','layout-engine.js','style-templates.js','editor-tools-ui.js','media-inspector.js'].map(file=>{const source=read('v2/'+file);new vm.Script(source,{filename:'v2/'+file});return '<script id="qisi-'+file.replace('.js','')+'">'+source.replace(/<\/script/gi,'<\\/script')+'</script>';}).join('\n');
+ const fixes=['level-styles-core.js','editor-tools-core.js','media-core.js','branch-color.js','layout-engine.js','style-defaults-core.js','level-styles-ui.js','style-templates.js','editor-tools-ui.js','media-inspector.js'].map(file=>{const source=read('v2/'+file);new vm.Script(source,{filename:'v2/'+file});return '<script id="qisi-'+file.replace('.js','')+'">'+source.replace(/<\/script/gi,'<\\/script')+'</script>';}).join('\n');
  const contentDelivery='<script id="qisi-ecosystem-payload" type="application/json">{}</script>';
  const adapter=fixes+'\n'+contentDelivery+'\n<script id="qisi-v2-shell">'+bridge.replace(/<\/script/gi,'<\\/script')+'</script>';
  engine=engine.replace('<script>'+app+'</script>',()=>adapter+'\n<script>'+app+'</script>');html=chrome+engine;

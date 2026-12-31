@@ -43,7 +43,7 @@ function baseStyle(){
  if(!live||!style)return {};
  /* The same key names the run contract uses; the toolbar and the model never
     translate between two vocabularies. */
- return {fontFamily:keyOfStack(style.stack),fontSize:style.size,fontWeight:style.weight,fontItalic:!!live.node.fontItalic,fontUnderline:!!live.node.fontUnderline,textColor:style.text};
+ return {fontFamily:keyOfStack(style.stack),fontSize:style.size,fontWeight:style.weight,fontItalic:style.italic??!!live.node.fontItalic,fontUnderline:style.underline??!!live.node.fontUnderline,textColor:style.text};
 }
 function resolve(patch,base){
  const out=Object.assign({},base);
@@ -116,45 +116,168 @@ function build(){
   event.preventDefault();event.stopPropagation();
   if(popoverOwner)closePopover();
  },true);
- watcher=setInterval(position,200);
+ // Layout changes must follow the editor and the moving dock on the same
+ // frame, without blurring the live contenteditable or changing its range.
+ const dock=document.getElementById('inspector-dock');
+ const sizes=new ResizeObserver(position);
+ const changes=new MutationObserver(position);
+ for(const node of [el,area,dock].filter(Boolean)){
+  sizes.observe(node);
+  changes.observe(node,{attributes:true,attributeFilter:['style','class','hidden']});
+ }
+ watcher=()=>{sizes.disconnect();changes.disconnect();};
 }
 function teardown(){
- if(watcher){clearInterval(watcher);watcher=null;}
+ if(watcher){watcher();watcher=null;}
  if(toolbar&&toolbar.parentNode)toolbar.parentNode.removeChild(toolbar);
  toolbar=null;popover=null;popoverOwner=null;queued=false;
 }
 function closePopover(){if(popover)popover.hidden=true;popoverOwner=null;}
+// All rectangles below are viewport CSS pixels. The SVG can be translated
+// while a panel is open, so neither its width nor the editor's stored camera
+// is the available space for a fixed overlay.
+function editingSpace(){
+ const area=active.area.getBoundingClientRect();
+ const left=Math.ceil(Math.max(area.left,0))+8;
+ // WebView2 overlays the canvas with a fixed title bar and blurred lower
+ // edge. In a browser the header is already outside the canvas.
+ const header=document.querySelector('.topbar');
+ let ceiling=Math.max(area.top,0);
+ if(header && getComputedStyle(header).position==='fixed'){
+  const fade=Math.max(0,-parseFloat(getComputedStyle(header,'::before').bottom)||0);
+  ceiling=Math.max(ceiling,header.getBoundingClientRect().bottom+fade);
+ }
+ const top=Math.ceil(ceiling)+8;
+ const dock=document.getElementById('inspector-dock')?.getBoundingClientRect();
+ let right=Math.min(area.right,innerWidth);
+ if(dock?.width && dock.left>left && dock.left<right)right=dock.left;
+ right=Math.floor(right)-12;
+ const bottom=Math.floor(Math.min(area.bottom,innerHeight))-8;
+ const nodes=[];
+ for(const n of document.querySelectorAll('#nodes .map-node')){
+  if(n.dataset.id===active.state.editing?.id)continue;
+  const r=n.getBoundingClientRect();
+  if(r.width && r.height && r.left<right && r.right>left && r.top<bottom && r.bottom>top)nodes.push(r);
+ }
+ nodes.sort((a,b)=>a.top-b.top);
+ return {left,top,right,bottom,nodes};
+}
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+// For a fixed overlay width, the free vertical bands can only change at the
+// left or right edge of an obstacle. Try nearby columns first. The editor,
+// toolbar and dock are hard boundaries. Nodes are avoided when space permits.
+function place(space,anchor,width,height,hard,menu,allowNodeOverlap=true){
+ const gap=7,pad=4;
+ const maxX=space.right-width;
+ const xs=new Set();
+ const add=x=>xs.add(clamp(Math.round(x),space.left,maxX));
+ add(anchor.left);add(anchor.right-width);add((anchor.left+anchor.right-width)/2);
+ add(space.left);add(maxX);
+ for(const r of hard){add(Math.floor(r.left-width-gap));add(Math.ceil(r.right+gap));}
+ const nearby=space.nodes.filter(r=>r.bottom>anchor.top-height-130&&r.top<anchor.bottom+height+130);
+ const byDistance=(a,b)=>Math.abs(a.left-anchor.left)-Math.abs(b.left-anchor.left);
+ for(const r of nearby.sort(byDistance).slice(0,48)){
+  add(Math.floor(r.left-width-pad));add(Math.ceil(r.right+pad));
+ }
+ const fixed=hard.map(r=>({left:r.left-gap,right:r.right+gap,top:r.top-gap,bottom:r.bottom+gap}));
+ const obstacles=space.nodes.map(r=>({left:r.left-pad,right:r.right+pad,top:r.top-pad,bottom:r.bottom+pad}));
+ const sorted=fixed.concat(obstacles).sort((a,b)=>a.top-b.top);
+ const layers=[sorted];
+ if(allowNodeOverlap)layers.push(fixed.sort((a,b)=>a.top-b.top));
+ let best=null;
+ for(const layer of layers){
+  const soft=layer===sorted;
+  for(const x of xs){
+   let start=space.top;
+   function band(end){
+    const available=Math.floor(end)-start;
+    const minimum=menu?Math.min(height,soft?80:32):height;
+    if(available<minimum)return;
+    const h=Math.min(height,available);
+    const leftOf=x+width<=anchor.left,rightOf=x>=anchor.right;
+    const dx=leftOf?anchor.left-x-width:rightOf?x-anchor.right:0;
+    for(const desired of [anchor.bottom+gap,anchor.top-h-gap,anchor.top,anchor.bottom-h]){
+     const y=clamp(Math.round(desired),start,Math.floor(end)-h);
+     const dy=Math.max(y-anchor.bottom,anchor.top-y-h,0);
+     const distance=Math.hypot(dx,dy);
+     const align=Math.abs(x-anchor.left)+Math.abs(y-anchor.top)*0.22;
+     const cost=distance+align*0.16+(height-h)*0.26+(y<anchor.top?1:0);
+     if(!best||cost<best.cost)best={x,y,h,cost};
+    }
+   }
+   for(const r of layer){
+    if(r.right<=x||r.left>=x+width||r.bottom<=start)continue;
+    if(r.top>=space.bottom)break;
+    band(r.top);
+    start=Math.max(start,Math.ceil(r.bottom));
+    if(start>=space.bottom)break;
+   }
+   if(start<space.bottom)band(space.bottom);
+  }
+  if(best)return best;
+ }
+ return null;
+}
+function moveOverlay(el,placement){
+ el.style.left=placement.x+'px';
+ el.style.top=placement.y+'px';
+}
 function position(){
  if(!toolbar||!active)return;
- const el=active.el,area=active.area;
+ const el=active.el;
  if(!el.isConnected||el.hidden||!active.editor.isOpen()){toolbar.hidden=true;return;}
- const r=el.getBoundingClientRect(),a=area.getBoundingClientRect();
+ const r=el.getBoundingClientRect(),space=editingSpace();
  if(!r.width&&!r.height){toolbar.hidden=true;return;}
  toolbar.hidden=false;
- const limit=Math.max(150,a.width-16);
- toolbar.style.maxWidth=limit+'px';
- const width=Math.min(toolbar.offsetWidth||limit,limit);
- toolbar.style.left=Math.round(Math.max(a.left+8,Math.min(a.right-width-8,r.left)))+'px';
- const height=toolbar.offsetHeight;
- let top=r.bottom+8;
- if(top+height>a.bottom-8){
-  const above=r.top-height-8;
-  top=above>=a.top+8?above:Math.max(a.top+8,a.bottom-height-8);
+ toolbar.style.maxWidth=Math.max(1,space.right-space.left)+'px';
+ const fit=()=>{
+  const box=toolbar.getBoundingClientRect();
+  // Collapsing the dock can expose a second free side. Keep the existing
+  // toolbar beside an unmoved editor if that placement is still clear.
+  const previous=active.dockedEditor;
+  if(!active.state.inspectorCollapsed)active.dockedEditor=r;
+  else if(previous && ['left','top','right','bottom'].every(k=>Math.abs(previous[k]-r[k])<0.5)){
+   const clear=(b,gap)=>box.right+gap<=b.left||box.left>=b.right+gap||
+     box.bottom+gap<=b.top||box.top>=b.bottom+gap;
+   if(box.left>=space.left&&box.right<=space.right&&box.top>=space.top&&box.bottom<=space.bottom&&
+      clear(r,6)&&space.nodes.every(n=>clear(n,3)))return {x:box.left,y:box.top};
+  }else active.dockedEditor=null;
+  return place(space,r,Math.ceil(box.width),Math.ceil(box.height),[r],false);
+ };
+ let placement=fit();
+ if(!placement){
+  // A tall draft can leave only a side column. Wrap controls within it.
+  const spare=Math.floor(Math.max(space.right-r.right,r.left-space.left)-8);
+  if(spare>72){toolbar.style.maxWidth=spare+'px';placement=fit();}
  }
- toolbar.style.top=Math.round(top)+'px';
- if(popoverOwner)positionPopover();
+ if(!placement){toolbar.hidden=true;return;}
+ moveOverlay(toolbar,placement);
+ if(popoverOwner)positionPopover(space);
 }
-function positionPopover(){
+function positionPopover(space=editingSpace()){
  if(!popover||!popoverOwner||!toolbar||!active)return;
  const anchor=toolbar.querySelector('[data-rich="'+popoverOwner+'"]');
  if(!anchor)return;
- const a=active.area.getBoundingClientRect(),r=anchor.getBoundingClientRect();
- popover.style.maxHeight=Math.max(120,a.height-40)+'px';
- const width=popover.offsetWidth||200,height=popover.offsetHeight;
- popover.style.left=Math.round(Math.max(a.left+8,Math.min(a.right-width-8,r.left)))+'px';
- let top=r.bottom+4;
- if(top+height>a.bottom-8)top=Math.max(a.top+8,r.top-height-4);
- popover.style.top=Math.round(top)+'px';
+ const hard=[active.el.getBoundingClientRect(),toolbar.getBoundingClientRect()];
+ const available=Math.max(1,space.right-space.left);
+ popover.style.minWidth=Math.min(112,available)+'px';
+ popover.style.maxWidth=Math.min(240,available)+'px';
+ const width=Math.ceil(popover.getBoundingClientRect().width);
+ const desired=Math.min(360,popover.scrollHeight+2);
+ // A high-DPI window can leave room for four swatches in a narrower
+ // column. Try that before covering any nodes. Re-measure at full width
+ // on every layout so enlarging the window restores the regular palette.
+ const button=anchor.getBoundingClientRect(),compact=120;
+ const canShrink=popoverOwner==='color' && width>compact;
+ let spot=place(space,button,width,desired,hard,true,!canShrink);
+ if(!spot && canShrink){
+  popover.style.maxWidth=compact+'px';
+  spot=place(space,button,compact,desired,hard,false,false)
+     ||place(space,button,compact,desired,hard,true);
+ }
+ if(!spot){closePopover();return;}
+ popover.style.maxHeight=spot.h+'px';
+ moveOverlay(popover,spot);
 }
 function option(label,value,selected,style){
  const button=document.createElement('button');
@@ -195,8 +318,10 @@ function openPopover(owner){
   }
   popover.append(option('继承节点颜色','inherit',false,'color:#6b6b6b'));
  }
+ popover.dataset.owner=owner;
  popover.hidden=false;
  popoverOwner=owner;
+ popover.scrollTop=0;
  positionPopover();
 }
 function choose(value){

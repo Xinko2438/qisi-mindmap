@@ -28,6 +28,16 @@ function install(C,V,G,R){
  };
  const baseVisualStyle=V.style;
  V.style=function(m,n,d,branch){
+  if(m?.levelStyles && n?.id && m.nodes?.[n.id]){
+   // Focus and layout can rebase display depth. Only the actual parent
+   // chain decides which level applies. Never persist the resolved values.
+   let depth=0,family;
+   for(let p=C.parentOf(m,n.id);p;p=C.parentOf(m,p.id)){
+    depth++;
+    if(!family && p.fontFamily && p.fontFamily!=='auto' && V.FONTS[p.fontFamily])family=p.fontFamily;
+   }
+   return baseVisualStyle(m,n,depth,branch,family);
+  }
   const out=baseVisualStyle(m,n,d,branch);
   if(!n||(n.fontFamily&&n.fontFamily!=='auto'))return out;
   let inherited='';
@@ -39,10 +49,18 @@ function install(C,V,G,R){
   if(inherited){out.family=inherited;out.stack=V.FONTS[inherited];}
   return out;
  };
+ // One read model for whole-node commands and the brush. It is never
+ // assigned wholesale to a document node.
+ V.nodeStyleValues=function(m,n,d,branch){
+  const s=V.style(m,n,d,branch);
+  return {fontFamily:s.family,fontSize:s.size,fontWeight:s.weight,
+   fontItalic:s.italic??!!n.fontItalic,fontUnderline:s.underline??!!n.fontUnderline,
+   textColor:s.text,fillColor:s.fill,borderColor:s.border,shape:s.shape};
+ };
  const nodeExtras=V.validateNodeExtras;
  V.validateNodeExtras=function(n,out){
   nodeExtras(n,out);
-  for(const k of ['fontItalic','fontUnderline'])if(n[k]!==undefined){if(typeof n[k]!=='boolean')throw Error('文字样式无效。');if(n[k])out[k]=true;}
+  for(const k of ['fontItalic','fontUnderline'])if(n[k]!==undefined){if(typeof n[k]!=='boolean')throw Error('文字样式无效。');out[k]=n[k];}
   if(n.summaryOf!==undefined){if(!Array.isArray(n.summaryOf)||!n.summaryOf.length||n.summaryOf.length>2000||!n.summaryOf.every(idOK)||n.summaryOf.includes(n.id))throw Error('概要范围无效。');out.summaryOf=[...new Set(n.summaryOf)];}
   if(n.summaryOffset!==undefined){const p=n.summaryOffset;if(!p||![p.x,p.y].every(v=>Number.isFinite(v)&&Math.abs(v)<=1000000))throw Error('概要偏移超出范围。');out.summaryOffset={x:p.x,y:p.y};}
   return out;
@@ -60,8 +78,14 @@ function install(C,V,G,R){
  R.bounds=function(m,l,show){return rBounds({...m,relations:m.relations.map(r=>({...r,style:safeStyle(r.style)}))},l,show);};
  const nodeHTML=G.nodeMarkup,svg=G.svgDocument;
  function decorate(html,n){if(!n)return html;const attrs=' font-style="'+(n.fontItalic?'italic':'normal')+'" text-decoration="'+(n.fontUnderline?'underline':'none')+'"';return html.replace('<g class="node-inline-title"','<g class="node-inline-title"'+attrs).replace(/<text\b([^>]*class="(?:node-title|inline-text)[^"]*"[^>]*)>/g,'<text$1'+attrs+'>');}
- G.nodeMarkup=function(m,b,o){return decorate(nodeHTML(m,b,o),m.nodes[b.id]);};
- G.svgDocument=function(m,l,show){let result=svg(m,l,show);for(const b of l.nodes){const original=nodeHTML(m,b,{controls:false});result=result.replace(original,()=>decorate(original,m.nodes[b.id]));}return result;};
+ function emphasis(m,b){
+  const n=m.nodes[b.id];
+  if(!m.levelStyles)return n;
+  const s=V.style(m,n,b.d,b.color);
+  return {fontItalic:s.italic,fontUnderline:s.underline};
+ }
+ G.nodeMarkup=function(m,b,o){return decorate(nodeHTML(m,b,o),emphasis(m,b));};
+ G.svgDocument=function(m,l,show){let result=svg(m,l,show);for(const b of l.nodes){const original=nodeHTML(m,b,{controls:false});result=result.replace(original,()=>decorate(original,emphasis(m,b)));}return result;};
  const move=C.moveNode;
  C.moveNode=function(m,id,parent,index){const ret=move(m,id,parent,index);for(const n of Object.values(m.nodes))if(n.summaryOf){const desc=new Set(C.descendants(m,n.id));n.summaryOf=n.summaryOf.filter(k=>m.nodes[k]&&!desc.has(k));if(!n.summaryOf.length){delete n.summaryOf;delete n.summaryOffset;}}return ret;};
  const remove=C.removeNode;

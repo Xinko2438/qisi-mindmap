@@ -172,6 +172,10 @@ function create(api){
   const document_=global.Zhijian&&global.Zhijian.getDocument?global.Zhijian.getDocument():null;
   const m=document_?(document_.maps||[]).find(x=>x.id===document_.activeId):null;
   const node=id&&m&&m.nodes[id]?m.nodes[id]:null;
+  if(m?.levelStyles && node){
+   const s=global.ZVisual.style(m,node,global.ZCore.depthOf(m,node.id),api.state.layout?.byId?.[id]?.color);
+   return {size:s.size,stack:s.stack,weight:s.weight,italic:s.italic,underline:s.underline,text:s.text};
+  }
   /* The editor keeps its own UI metrics: only node-level emphasis is inherited. */
   return {size:null,stack:null,weight:node&&node.fontWeight?node.fontWeight:400,italic:!!(node&&node.fontItalic),underline:!!(node&&node.fontUnderline),text:null};
  }

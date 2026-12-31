@@ -1,5 +1,29 @@
 
 /* 0.5: quiet, usable panels rather than more permanent toolbars. */
+/* The existing drawer owns search and sort. Keep the section selector on
+   the same line and leave the canvas, top bar and inspector untouched. */
+.qisi-rail #sidebar.show-library .sidebar-section-label{margin:10px 16px 5px;padding:0;font-size:11px;letter-spacing:0;color:#747474}
+#sidebar #library-controls{margin:0 13px 6px;padding:0;gap:5px;flex:none}
+#sidebar #library-controls.with-sections{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,auto) 26px;align-items:center}
+#sidebar #library-controls.with-sections>label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#sidebar #library-controls select{min-width:0;height:27px;padding:2px 4px;border-radius:5px;font-size:11px;color:#595959}
+#sidebar #library-controls #section-filter{margin:0;width:100%;max-width:none;text-overflow:ellipsis}
+#sidebar #section-menu{width:26px;height:27px}
+#sidebar #section-status{padding:0 15px 6px;display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;color:#8c441c}
+#sidebar #section-status button{flex:none;font-size:11px;text-decoration:underline;color:inherit}
+#sidebar #library-list .library-card{align-items:center;padding:5px 6px 5px 10px;margin:0 0 2px;gap:4px}
+#sidebar #library-list .lib-info strong{font-weight:500;font-size:13px;line-height:1.45;color:#353535;white-space:normal;overflow-wrap:anywhere}
+#sidebar #library-list .lib-info small{display:block;margin-top:2px;font-size:10px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#727272}
+#sidebar #library-list .library-card .icon-button{width:27px;height:27px;flex:none}
+#library-list .library-hit{display:block;width:calc(100% - 12px);margin:0 0 2px 12px;text-align:left;padding:5px 8px;border-radius:5px;overflow-wrap:anywhere}
+#library-list .library-hit strong,#library-list .library-hit small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:1.5}
+#library-list .library-hit small{font-size:11px;color:#727272}
+#library-list .library-hit:hover{background:#efefef}
+#library-list .library-more{font-size:11px;margin-left:18px}
+#sidebar #library-list .library-empty{padding:18px 8px}
+#sidebar #library-list .library-empty strong,#sidebar #library-list .library-empty p{color:#656565}
+#section-target{display:block;width:100%;margin-top:8px}
+@media(pointer:coarse){#sidebar #library-controls select,#sidebar #section-menu,#sidebar #library-list .icon-button,#library-list .library-hit{min-height:34px}}
 :root{--sidebar-width:228px;--detail-width:386px;--appearance-width:328px;--note-font:14px}
 .sidebar{width:var(--sidebar-width);position:relative}.detail-panel{width:var(--detail-width)}.appearance-panel{width:var(--appearance-width)}
 .panel-resizer{position:absolute;top:0;bottom:0;width:7px;z-index:38;cursor:col-resize;touch-action:none;outline-offset:-2px!important}.resize-right{right:0}.resize-left{left:0}.panel-resizer:after{content:'';position:absolute;top:calc(50% - 19px);height:38px;width:2px;left:2px;border-radius:2px;background:#bccbbe;opacity:.55}.panel-resizer:hover,.panel-resizer:focus-visible{background:#7496bf1c}.panel-resizer:hover:after,.panel-resizer:focus-visible:after{opacity:1;background:#7799c0}.resizing-panels,.resizing-panels *{cursor:col-resize!important;user-select:none!important}.resizing-panels .detail-panel{animation:none}

@@ -1,0 +1,97 @@
+/* Keep migration and retry messages next to the relevant controls. */
+.qisi-default-choice,.qisi-style-writes{grid-column:1/-1;min-width:0}
+.qisi-default-choice p{margin:2px 0 5px;color:#555;font:12px/1.5 var(--ui)}
+.qisi-default-choice .qisi-template-option{min-width:0;height:auto;white-space:normal}
+.qisi-default-choice .qisi-template-name,.qisi-default-choice .qisi-template-option small{white-space:normal;overflow-wrap:anywhere}
+.qisi-default-choice .qisi-template-option small{color:#646464;font-size:11px}
+.qisi-default-choice .qisi-template-sample{border-radius:4px}
+#modal-body .qisi-default-choice,.qisi-default-result,#modal-body .qisi-style-writes{margin-top:12px}
+#modal-body .qisi-default-choice .qisi-template-name{font-size:13px}
+.qisi-default-result,.qisi-style-writes{font:12px/1.5 var(--ui);color:#555}
+.qisi-style-writes>div{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;padding:6px 0}
+.qisi-style-writes button{flex:none;padding:5px 10px;font:inherit;background:white;color:inherit;border:1px solid #ccc;border-radius:6px}
+.qisi-style-writes button:hover{background:#f6f6f6}
+.qisi-new-map-fallback{margin-top:14px;border-top:1px solid #dfe5df;padding-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.qisi-new-map-fallback p{margin:0;flex-basis:100%;color:#48564d;font:13px/1.6 var(--ui);overflow-wrap:anywhere}
+.qisi-new-map-fallback p[role=alert]{color:#704d23}
+.qisi-new-map-fallback .button{white-space:normal;max-width:100%}
+
+/* A soft inside edge keeps the canvas readable beside the fixed-width rail. */
+.qisi-v2 #inspector-dock:not(.collapsed){
+ --qisi-inspector-surface:#f8f9f7;--qisi-inspector-border:#dee5df;
+ background:linear-gradient(to right,transparent,var(--qisi-inspector-surface) 15px);
+ border:0;box-shadow:none
+}
+.qisi-v2 #inspector-dock:not(.collapsed) .inspector-toggle{
+ left:7px;top:21px;border:0;border-radius:5px;color:#65756c;background:transparent
+}
+.qisi-v2 #inspector-dock .inspector-tabs{padding:4px 8px 0 30px;height:41px}
+.qisi-v2 #inspector-dock .inspector-tabs button{font-size:12px;color:#46554f}
+.qisi-v2 #inspector-dock .inspector-tabs button.active{color:#17372c;border-color:#308360}
+.qisi-v2 #inspector-resizer{left:-3px;width:12px;touch-action:none}
+.qisi-v2 #inspector-resizer:after{content:"";position:absolute;left:5px;top:46%;width:3px;height:32px;background:#d2dbd4;border-radius:2px}
+.qisi-v2 #inspector-resizer:is(:hover,.moving,:focus-visible):after{height:46px;background:#769b86}
+.qisi-v2 #inspector-dock #inspector-slot #appearance-content{padding:12px 13px 18px 17px!important}
+.qisi-v2 #inspector-dock #inspector-slot .appearance-color{min-width:0}
+.qisi-v2 #inspector-dock #inspector-slot .appearance-color .hex-input{width:68px;min-width:0}
+.qisi-v2 #inspector-dock #inspector-slot .appearance-row>label{white-space:nowrap}
+.qisi-v2 #inspector-dock[data-mode=diagram] #appearance-content>details{margin:0;padding:0}
+.qisi-v2 #inspector-dock[data-mode=diagram] #appearance-content>details>summary{
+ display:flex;justify-content:space-between;align-items:center;min-height:48px;gap:6px;padding:0;color:#253930;font-weight:500
+}
+.qisi-v2 #inspector-dock[data-mode=diagram] #appearance-content>details>summary:after{content:attr(data-value) "  ﹀";color:#526a5f;font:12px var(--ui)}
+.qisi-v2 #inspector-dock[data-mode=diagram] #appearance-content>details[open]>summary:after{content:"︿"}
+.qisi-v2 #inspector-dock[data-mode=diagram] #appearance-content>details:not([open])+.appearance-caption{display:none}
+#inspector-dock .qisi-style-templates{display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0 0 15px;gap:9px;color:#263f35;font:12px var(--ui)}
+#inspector-dock .qisi-style-templates :is(button,select,input){font:inherit;cursor:pointer}
+#inspector-dock .qisi-style-templates button:focus-visible,.ql-content:focus-visible{outline:2px solid #39775d;outline-offset:1px}
+.ql-header{display:flex;align-items:center;gap:5px}
+.ql-header label{font-weight:600;white-space:nowrap}
+#inspector-dock .qisi-style-templates .qisi-template-trigger{margin-left:auto;max-width:56%;width:auto;color:#385848;border:0;background:#fff;min-height:30px}
+#inspector-dock .qisi-style-templates [data-qisi-style=delete]{background:transparent;border:0;color:#526a5d;font-size:16px;padding:3px}
+#inspector-dock .qisi-style-templates .qisi-style-template-actions{display:grid;grid-template-columns:1fr 1.26fr;gap:6px}
+#inspector-dock .qisi-style-templates .qisi-style-template-actions button{width:100%;height:35px;border-color:#c8d8ce;color:#224234;font-size:12px;white-space:nowrap;padding:0}
+#inspector-dock .qisi-style-templates .qisi-style-template-actions [data-qisi-style=default]{background:#386954;color:white;border-color:#386954}
+#inspector-dock .qisi-style-templates .qisi-style-template-actions button:hover{filter:brightness(.94)}
+.ql-content{width:100%;background:transparent;border:0;border-top:1px solid #e4eae6;padding:9px 6px 5px;text-align:left;color:#32644e;font:12px var(--ui)}
+.ql-tree{position:relative;display:grid;grid-template-columns:21% 30% 34%;justify-content:space-between;height:136px;padding:0 3px;border-radius:7px;isolation:isolate}
+.ql-tree svg{position:absolute;width:100%;height:100%;z-index:-1;pointer-events:none}
+.ql-tree>div{display:flex;flex-direction:column;justify-content:space-around;align-items:stretch}
+#inspector-dock .qisi-style-templates .ql-tree button{position:relative;padding:2px 0;min-height:26px;border:1px solid;border-radius:6px;white-space:nowrap;line-height:1.3}
+#inspector-dock .qisi-style-templates .ql-tree>div:first-of-type button{min-height:34px}
+#inspector-dock .qisi-style-templates .ql-tree>div:nth-of-type(2) button{min-height:30px}
+.ql-tree button:is(:hover,[aria-pressed=true]){outline:1.5px solid #348564;outline-offset:2px}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=pill]{border-radius:20px}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=ellipse]{border-radius:50%}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=square]{border-radius:0}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=underline]{border-width:0 0 1px;border-radius:0}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=none]{border:0}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=hexagon]{clip-path:polygon(0 50%,12% 0,88% 0,100% 50%,88% 100%,12% 100%)}
+#inspector-dock .qisi-style-templates .ql-tree [data-shape=diamond]{clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);min-height:32px}
+.ql-controls{margin-top:12px;padding-top:8px;border-top:1px solid var(--qisi-inspector-border)}
+.ql-row{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.ql-row>i{flex:1}
+.ql-row small{font-size:11px;color:#66786e}
+.ql-row :is(button,select),.ql-font>div{min-height:29px;min-width:0;padding:2px 5px;border:1px solid #d4dfd7;border-radius:6px;color:#2f4b40;background:white}
+.ql-row button{min-width:26px}
+.ql-row button:is([aria-pressed=true],:hover){color:#1f6044;background:#e5f2e9}
+.ql-row:first-child button,.ql-foot button{background:transparent;border:0;color:#315e48}
+.ql-swatches{justify-content:space-between;gap:2px}
+.ql-swatches button,.ql-swatches label{width:23px;height:23px;min-height:0;min-width:0;border-radius:50%;padding:0}
+.ql-swatches button[aria-pressed=true]{outline:1px solid #326949;outline-offset:2px}
+.ql-swatches label{position:relative;justify-content:center;border:1px dashed #89a091}
+.ql-swatches label input{position:absolute;inset:0;opacity:0}
+.ql-swatches label:focus-within{outline:2px solid #326949}
+.ql-row label{display:flex;align-items:center;gap:4px}
+.ql-row input[type=color]{padding:0;width:23px;height:23px;border:0;background:none}
+.ql-row input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.ql-row input[type=color]::-webkit-color-swatch{border:1px solid #c7d3ca;border-radius:6px}
+.ql-font select{flex:1;height:32px}
+.ql-font>div{display:flex;align-items:center;padding:0}
+.ql-font>div button{border:0;min-width:24px}
+.ql-font input[type=number]{width:32px;text-align:center;padding:0;border:0;background:none}
+.ql-font input::-webkit-inner-spin-button{appearance:none}
+.ql-inherit{flex-wrap:wrap}
+.ql-foot{margin:0}
+.ql-foot button:disabled{opacity:.45}
+.ql-unsaved{display:block;color:#765627;font-size:11px;margin-top:4px}

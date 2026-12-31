@@ -4,7 +4,7 @@ const dir=path.resolve(process.argv[2]),exe=path.join(dir,'栖思.exe');
 const home=fs.mkdtempSync(path.join(require('os').tmpdir(),'qisi-desktop-'));
 fs.writeFileSync(path.join(home,'client.json'),JSON.stringify({keepInTray:false}));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const nextPort=()=>new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const port=s.address().port;s.close(()=>resolve(port))})});
+const nextPort=()=>new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const port=s.address().port;assert(![4380,4393,47831].includes(port));s.close(()=>resolve(port))})});
 let child,browser,desk,d;
 const pick=(p,n)=>p.locator('.map-node[data-id="organize-'+n+'"]');
 const edit=async(p,n,t,finish=true)=>{await pick(p,n).dblclick();const ed=p.locator('#inline-editor');await ed.fill(t);if(finish)await ed.press('Enter')};
@@ -12,7 +12,7 @@ const expect=(p,n,t)=>pick(p,n).filter({hasText:t}).waitFor({timeout:7000});
 async function launch(port,from){
  const dbg=await nextPort();
  fs.writeFileSync(path.join(home,'settings.json'),JSON.stringify({port,importPort:from}));
- const env={...process.env,QISI_NO_OPEN:'1',QISI_VERIFY_HOME:home,QISI_DATA_DIR:path.join(home,'data'),QISI_PORT:String(port),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+dbg+' --remote-debugging-address=127.0.0.1 --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling'};
+ const env={...process.env,QISI_NO_OPEN:'1',QISI_VERIFY_HOME:home,QISI_DATA_DIR:path.join(home,'data'),QISI_PORT:String(port),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+dbg+' --remote-debugging-address=127.0.0.1 --disable-background-networking --proxy-server=http://127.0.0.1:0 --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling'};
  child=spawn(exe,[],{env,cwd:dir,windowsHide:true,stdio:'ignore'});
  const target='http://127.0.0.1:'+dbg;
  const origin='http://127.0.0.1:'+port;
@@ -50,6 +50,49 @@ async function close(){
 (async()=>{
  const first=await nextPort(), second=await nextPort();
  const origin=await launch(first);
+ const {exerciseEditingSpace}=await import('./s2-editing-space.mjs');
+ const size=await d.evaluate(()=>[innerWidth,innerHeight]);
+ await exerciseEditingSpace(d,origin,'WebView2-'+size.join('x'));
+ // Capture only the final Blob boundary in the embedded browser. Do not
+ // invoke the system download UI or create a file in a real profile.
+ await d.evaluate(()=>{
+   const link=HTMLAnchorElement.prototype;
+   // The application allows connections to its own service only. Inspect
+   // the exact Blob registered by the app without a separate blob: fetch.
+   const click=link.click,create=URL.createObjectURL,blobs=new Map();
+   URL.createObjectURL=function(blob){
+     const url=create.call(URL,blob);
+     blobs.set(url,blob);
+     return url;
+   };
+   link.click=function(){
+     if(!this.download)return click.call(this);
+     window.testTransfer={name:this.download};
+     const output=window.testTransfer;
+     blobs.get(this.href).text().then(text=>{output.text=text;});
+   };
+   window.restoreTransfer=()=>{link.click=click;URL.createObjectURL=create;blobs.clear();};
+ });
+ const menu=async()=>{
+   await d.locator('#app-menu-button').click();
+   await d.locator('#popup-menu [role=menuitem]').filter({hasText:'导出与备份'}).click();
+ };
+ await menu();
+ await d.locator('#popup-menu [role=menuitem]').filter({hasText:'只导出当前导图'}).click();
+ await d.getByRole('button',{name:'单图文件 JSON',exact:true}).click();
+ await d.waitForFunction(()=>window.testTransfer?.text);
+ assert((await d.evaluate(()=>testTransfer.name)).endsWith('.qisi.json'));
+ assert(await d.evaluate(()=>ZPortableMap.parse(testTransfer.text).id===Zhijian.getDocument().activeId));
+ await d.evaluate(()=>{window.testTransfer=null;});
+ await menu();
+ await d.locator('#popup-menu [role=menuitem]').filter({hasText:'下载整库迁移包'}).click();
+ await d.waitForFunction(()=>window.testTransfer?.text);
+ const {decodeTransfer}=await import('../tools/migrate-library.mjs');
+ assert((await d.evaluate(()=>testTransfer.name)).endsWith('.qisi-library.json'));
+ const body=decodeTransfer(Buffer.from(await d.evaluate(()=>testTransfer.text)));
+ assert.equal(body.library.maps.length,1);
+ await d.evaluate(()=>{window.restoreTransfer();delete window.restoreTransfer;delete window.testTransfer;});
+ console.log('PASS WebView real menu, portable map and library export through Blob boundary');
  browser=await chromium.launch({executablePath:process.env.BROWSER_PATH,headless:true});
  const b=await browser.newPage({viewport:{width:1340,height:800}});
  await b.goto(origin+'/');
